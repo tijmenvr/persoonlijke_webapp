@@ -143,11 +143,9 @@ test("2 · bankdrukken, extra gewicht, plank, hervatten en vorige prestaties", a
   await page
     .getByRole("button", { name: "Training corrigeren", exact: true })
     .click();
-  const corrected = page
-    .locator(".exercise")
-    .filter({
-      has: page.getByRole("heading", { name: "Bankdrukken", exact: true }),
-    });
+  const corrected = page.locator(".exercise").filter({
+    has: page.getByRole("heading", { name: "Bankdrukken", exact: true }),
+  });
   await corrected.getByLabel("Set 1 gewicht", { exact: true }).fill("65");
   await corrected.getByLabel("Set 1 herhalingen", { exact: true }).fill("9");
   await corrected.getByLabel("Set 1 afvinken", { exact: true }).click();
@@ -213,7 +211,9 @@ test("4 · wishlist, pagina 80, eigen leesdatum, jaarfilter en terugdraaien", as
   await page.getByRole("button", { name: "Start met lezen" }).click();
   await page.getByRole("button", { name: /^Aan het lezen/ }).click();
   await page.getByLabel("Huidige pagina De ontdekking").fill("80");
-  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Pagina bijwerken", exact: true })
+    .click();
   await expect(page.getByText("80 van 240 pagina’s · 33%")).toBeVisible();
   await page
     .getByRole("button", { name: "Markeer als gelezen", exact: true })

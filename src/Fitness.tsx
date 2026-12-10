@@ -171,6 +171,7 @@ function SetRow({
   onMove,
   onRemove,
   timerKey,
+  next,
 }: {
   set: Row<"sets">;
   ex: Row<"exercises">;
@@ -179,6 +180,7 @@ function SetRow({
   onMove: (d: number) => void;
   onRemove: () => void;
   timerKey: string;
+  next: boolean;
 }) {
   const { save, notice } = useStore();
   const [weight, setWeight] = useState(
@@ -220,19 +222,25 @@ function SetRow({
     save("sets", { ...set, done: !set.done });
   }
   return (
-    <div className={`set-block ${set.done ? "set-done" : ""}`}>
+    <div
+      className={`set-block ${set.done ? "set-done" : ""} ${next ? "set-next" : ""}`}
+      aria-current={next ? "step" : undefined}
+    >
       <div className="set-row">
-        <span className="set-number">{index + 1}</span>
+        <span className="set-number">
+          <span className="sr-only">Set </span>
+          {index + 1}
+          {next && <small>Nu</small>}
+        </span>
         <div className="set-inputs">
           {weighted && (
             <label>
               <span>
-                kg{" "}
                 {ex.weightMode === "per_hand"
-                  ? "per hand"
+                  ? "kg/hand"
                   : ex.weightMode === "extra"
-                    ? "extra"
-                    : "totaal"}
+                    ? "kg extra"
+                    : "kg"}
               </span>
               <input
                 aria-label={`Set ${index + 1} gewicht`}
@@ -281,7 +289,7 @@ function SetRow({
           {timed && (
             <>
               <label>
-                <span>minuten</span>
+                <span>min</span>
                 <input
                   aria-label={`Set ${index + 1} minuten`}
                   inputMode="numeric"
@@ -295,7 +303,7 @@ function SetRow({
                 />
               </label>
               <label>
-                <span>seconden</span>
+                <span>sec</span>
                 <input
                   aria-label={`Set ${index + 1} seconden`}
                   inputMode="numeric"
@@ -316,7 +324,7 @@ function SetRow({
           aria-label={`Set ${index + 1} ${set.done ? "heropenen" : "afvinken"}`}
           onClick={check}
         >
-          {set.done ? "✓" : "✓"}
+          {set.done ? "✓" : ""}
         </button>
         <Menu>
           {timed && <button onClick={() => setWatch(!watch)}>Stopwatch</button>}
@@ -552,13 +560,7 @@ export default function Fitness() {
     <>
       <header className="page-head">
         <div>
-          <p className="eyebrow">Jouw training, set voor set</p>
           <h1>Fitness</h1>
-          <p>
-            {workout && !workout.endedAt
-              ? "Focus op je volgende set."
-              : "Bouw voort op je vorige training."}
-          </p>
         </div>
         {!active && (
           <button className="primary" onClick={() => start()}>
@@ -685,6 +687,7 @@ export default function Fitness() {
                         onMove={(d) => move("sets", sets, j, d)}
                         onRemove={() => remove("sets", s.id)}
                         timerKey={timerKey}
+                        next={j === sets.findIndex((s) => !s.done)}
                       />
                     ))}
                     <button
@@ -941,7 +944,7 @@ export default function Fitness() {
                         y1="180"
                         x2="570"
                         y2="180"
-                        stroke="#cfdcd7"
+                        stroke="var(--line)"
                       />
                       <polyline
                         fill="none"
@@ -979,7 +982,8 @@ export default function Fitness() {
                                 140
                             }
                             r="14"
-                            fill="transparent"
+                            fill="var(--canvas)"
+                            fillOpacity="0"
                           />
                           <circle
                             cx={

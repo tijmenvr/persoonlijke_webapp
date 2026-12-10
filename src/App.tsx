@@ -6,10 +6,9 @@ import {
   GraduationCap,
   Settings,
   Target,
-  Leaf,
 } from "lucide-react";
 import { APP_NAME, appUrl } from "./config";
-import { kinds, parseBackup, today } from "./domain";
+import { kinds, parseBackup, today, nlDate } from "./domain";
 import type { Rows } from "./domain";
 import { DataProvider, supabase, useStore } from "./store";
 import { Field, Form, Modal, text } from "./ui";
@@ -17,6 +16,7 @@ import Goals from "./Goals";
 import Fitness from "./Fitness";
 import Books from "./Books";
 import School from "./School";
+import { useKeyboardViewport } from "./useKeyboardViewport";
 const tabs = [
   { key: "doelen", label: "Doelen", icon: Target },
   { key: "fitness", label: "Fitness", icon: Dumbbell },
@@ -185,9 +185,6 @@ function Shell() {
             go("doelen");
           }}
         >
-          <span className="brand-mark">
-            <Leaf size={22} />
-          </span>
           <span>{APP_NAME}</span>
         </a>
         <p className="nav-caption">MIJN RUIMTE</p>
@@ -204,11 +201,6 @@ function Shell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <p>
-            Vooruitgang begint
-            <br />
-            met even stilstaan.
-          </p>
           <button onClick={() => setSettings(true)}>
             <Settings size={19} /> Instellingen
           </button>
@@ -216,8 +208,15 @@ function Shell() {
       </aside>
       <div className="main-wrap">
         <div className="topbar">
-          <span>
-            {nlGreeting()} <span aria-hidden="true">☀</span>
+          <span className="topbar-title">
+            <span className="only-mobile">{APP_NAME}</span>
+            <time className="only-desktop" dateTime={today()}>
+              {nlDate(today(), {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}
+            </time>
           </span>
           <div className="row">
             <span className="sync" role="status">
@@ -284,17 +283,8 @@ function Shell() {
     </div>
   );
 }
-function nlGreeting() {
-  const h = Number(
-    new Intl.DateTimeFormat("nl-NL", {
-      timeZone: "Europe/Amsterdam",
-      hour: "numeric",
-      hourCycle: "h23",
-    }).format(new Date()),
-  );
-  return h < 12 ? "Goedemorgen" : h < 18 ? "Goedemiddag" : "Goedenavond";
-}
 export default function App() {
+  useKeyboardViewport();
   const [session, setSession] = useState<Session | null>(null),
     [loading, setLoading] = useState(!!supabase),
     [demo, setDemo] = useState(false),
@@ -341,15 +331,7 @@ export default function App() {
   return (
     <div className="auth">
       <div className="auth-intro">
-        <span className="brand-mark">
-          <Leaf size={28} />
-        </span>
         <h1>{APP_NAME}</h1>
-        <p>
-          Meer overzicht.
-          <br />
-          Ruimte om te groeien.
-        </p>
         <div className="auth-sections">Doelen · Fitness · Boeken · School</div>
       </div>
       <section className="auth-card">

@@ -25,9 +25,7 @@ export default function Books() {
     <>
       <header className="page-head">
         <div>
-          <p className="eyebrow">Een pagina tegelijk</p>
           <h1>Boeken</h1>
-          <p>Geef je volgende verhaal een plek.</p>
         </div>
         <button className="primary" onClick={() => setEdit(null)}>
           + Boek toevoegen
@@ -64,9 +62,6 @@ export default function Books() {
       <section className="book-grid">
         {books.map((b) => (
           <article className="panel book" key={b.id}>
-            <div className="book-spine" aria-hidden="true">
-              {b.title.slice(0, 1)}
-            </div>
             <div className="grow">
               <div className="row">
                 <h2>{b.title}</h2>
@@ -100,7 +95,7 @@ export default function Books() {
               )}
               {b.status === "reading" && (
                 <>
-                  <p>
+                  <p className="book-progress">
                     {b.pages
                       ? `${b.page} van ${b.pages} pagina’s · ${Math.round((b.page / b.pages) * 100)}%`
                       : `Pagina ${b.page}`}
@@ -124,7 +119,7 @@ export default function Books() {
                           required
                         />
                       </Field>
-                      <button>Opslaan</button>
+                      <button className="secondary">Pagina bijwerken</button>
                     </div>
                   </Form>
                   <button className="link" onClick={() => setFinish(b)}>

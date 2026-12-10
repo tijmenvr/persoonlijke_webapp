@@ -2,6 +2,8 @@
 
 Nederlandstalige persoonlijke tracker met Doelen, Fitness, Boeken en School. React, TypeScript, Vite en Supabase. De werknaam staat centraal in `src/config.ts` (`APP_NAME`). Alle kalenderdagen gebruiken Europe/Amsterdam; weken beginnen op maandag.
 
+De interface heeft één vast donker logboekthema. De vijf kleuren staan uitsluitend in `src/styles.css`. Invoer, timers en tellers gebruiken gelijkbrede cijfers; gewone lijsten staan direct op de achtergrond. Bekijk de [mobiele training](docs/screenshots/training-360.png) en [School op desktop](docs/screenshots/school-desktop.png). Deze screenshots bevatten uitsluitend tijdelijke testgegevens.
+
 ## Lokaal starten
 
 Vereist: Node.js 22.18+ en npm. Open deze map, niet een ander project.

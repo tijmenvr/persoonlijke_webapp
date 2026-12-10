@@ -22,7 +22,7 @@ export default function Goals() {
           : nlDate(start);
   function item(g: Row<"goals">) {
     return (
-      <article className="item" key={g.id}>
+      <article className="item goal-item" key={g.id}>
         <button
           className={`check ${complete(g) ? "checked" : ""}`}
           aria-label={
@@ -41,32 +41,35 @@ export default function Goals() {
         </button>
         <div className="grow">
           <strong>{g.title}</strong>
-          <p>
-            {g.target
-              ? `${g.count} van ${g.target}`
-              : complete(g)
-                ? "Afgerond"
-                : "Nog te doen"}
-          </p>
+          {g.target ? (
+            <div className="goal-progress">
+              <div className="stepper">
+                <span className="count">
+                  {g.count} van {g.target}
+                </span>
+                <button
+                  aria-label={`${g.title} één meer`}
+                  onClick={() => save("goals", { ...g, count: g.count + 1 })}
+                >
+                  +
+                </button>
+                <button
+                  aria-label={`${g.title} één minder`}
+                  disabled={!g.count}
+                  onClick={() => save("goals", { ...g, count: g.count - 1 })}
+                >
+                  −
+                </button>
+              </div>
+              <span className="goal-state">
+                {complete(g) ? "Afgerond" : "Actief"}
+              </span>
+            </div>
+          ) : (
+            <p>{complete(g) ? "Afgerond" : "Nog te doen"}</p>
+          )}
           {g.target && <progress value={g.count} max={g.target} />}
         </div>
-        {g.target && (
-          <div className="stepper">
-            <button
-              aria-label={`${g.title} één minder`}
-              disabled={!g.count}
-              onClick={() => save("goals", { ...g, count: g.count - 1 })}
-            >
-              −
-            </button>
-            <button
-              aria-label={`${g.title} één meer`}
-              onClick={() => save("goals", { ...g, count: g.count + 1 })}
-            >
-              +
-            </button>
-          </div>
-        )}
         <Menu>
           <button onClick={() => setEdit(g)}>Bewerken / verplaatsen</button>
           <Delete onClick={() => remove("goals", g.id)} />
@@ -78,9 +81,7 @@ export default function Goals() {
     <>
       <header className="page-head">
         <div>
-          <p className="eyebrow">Kleine stappen, zichtbaar resultaat</p>
           <h1>Doelen</h1>
-          <p>Kies wat je aandacht verdient.</p>
         </div>
         <button className="primary" onClick={() => setEdit(null)}>
           + Doel toevoegen
@@ -133,10 +134,6 @@ export default function Goals() {
           {list.filter(complete).map(item)}
         </details>
       </section>
-      <p className="muted">
-        Eerdere doelen blijven bewaard. Blader terug om ze te bekijken of te
-        verplaatsen.
-      </p>
       {edit !== undefined && (
         <Modal
           title={edit ? "Doel bewerken" : "Nieuw doel"}

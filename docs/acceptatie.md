@@ -4,8 +4,8 @@ De implementatie staat op `feature/progressie-app`; `main` bevat alleen de expli
 
 ## Daadwerkelijk uitgevoerd
 
-- `npm test`: **17 tests geslaagd**. Tijdelijke PostgreSQL-engine (PGlite), rollen en Supabase-identiteit lokaal gesimuleerd. De versiebeheerbare SQL-migratie zelf wordt volledig uitgevoerd.
-- `npm run test:e2e -- --max-failures=2`: **20 tests geslaagd** in Chrome: tien routes op 1440 × 1000 en opnieuw op 360 × 800.
+- `npm test`: **20 tests geslaagd**. Tijdelijke PostgreSQL-engine (PGlite), rollen en Supabase-identiteit lokaal gesimuleerd. De versiebeheerbare SQL-migratie zelf wordt volledig uitgevoerd. Drie aanvullende tests bewaken het centrale palet en het kleurcontrast.
+- `npm run test:e2e -- --max-failures=1`: **28 tests geslaagd** in Chrome: veertien routes op 1440 × 1000 en opnieuw op 360 × 800.
 - `npm run build`: geslaagd, inclusief TypeScript-controle en `dist`-uitvoer.
 - `git diff --check`: geslaagd.
 - Screenshots van de gevulde interface bekeken op desktop en 360 px, waaronder alle vijf settypen. Geen horizontale overflow in de geteste schermen. Browsertoetsenbord, formulierlabels en directe routes na herladen gecontroleerd.
@@ -34,3 +34,13 @@ Er staat geen `.env.local` met echte Supabase-configuratie in dit project en er 
 5. Geef afzonderlijk akkoord voor samenvoegen, eerste livepublicatie en productiemigratie. Tot dat moment blijft de featurebranch open.
 
 De exacte configuratiestappen en de veilige migratievolgorde voor latere updates staan in de README.
+
+## Donkere interface: uitgevoerd en nog open
+
+De bestaande acht acceptatieroutes blijven werken. Aanvullend zijn doel afvinken, set registreren, pagina bijwerken en schooltaak afronden opnieuw uitgevoerd met gevulde lijsten en een lange titel. Login, instellingen, lege lijsten, fouten, offline-status, alle vijf settypen, aanklikbare grafiekdetails en echte Tab-invoer zijn gecontroleerd. Ook met de apparaatvoorkeur op licht blijft de app donker.
+
+Alle door de app ingestelde kleuren komen uit de vijf CSS-variabelen. De tekstcombinaties, primaire knop en accenttekst halen minimaal 4,5:1; bedieningsranden, vinkjes en focus halen minimaal 3:1. De subtiele scheidingslijnen zijn geen bedieningsranden. Deze berekeningen volgen [WCAG Contrast Minimum](https://www.w3.org/WAI/WCAG20/Understanding/contrast-minimum.html) en [Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast). Dit is een kleurcontrastcontrole, geen volledige WCAG-certificering.
+
+De viewport wordt bij verkleining voor het schermtoetsenbord bijgewerkt; de onderbalk verdwijnt tijdelijk en het actieve veld wordt in beeld gebracht. Getest met gesimuleerde toetsenbordruimte van 360 × 420: veld en knop blijven bereikbaar. Er is rekening gehouden met het verschil tussen [visual en layout viewport](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport). Een fysiek iOS-/Android-toetsenbord is hier niet beschikbaar; die controle blijft open, net als de echte Supabase-/Netlify-controles hierboven.
+
+Opgeleverd en visueel bekeken: [actieve training op 360 px](screenshots/training-360.png) en [School op desktop](screenshots/school-desktop.png). Opslagmodel, SQL-migraties, accounts en synchronisatie zijn voor dit herontwerp niet gewijzigd.

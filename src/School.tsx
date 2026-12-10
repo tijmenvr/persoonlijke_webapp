@@ -37,45 +37,60 @@ export default function School() {
       { kind: "deadlines", id: d.id, data: null },
     ]);
   }
-  const deadlineItem = (d: Row<"deadlines">) => (
-    <article className="item" key={d.id}>
-      <button
-        className={`check ${d.done ? "checked" : ""}`}
-        aria-label={d.done ? "Deadline heropenen" : "Als ingeleverd markeren"}
-        onClick={() => save("deadlines", { ...d, done: !d.done })}
+  const deadlineItem = (d: Row<"deadlines">) => {
+    const localTime = new Intl.DateTimeFormat("nl-NL", {
+      timeZone: "Europe/Amsterdam",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date());
+    const overdue =
+      !d.done &&
+      (d.date < today() ||
+        (d.date === today() && d.time !== null && d.time < localTime));
+    return (
+      <article
+        className={`item deadline-item ${overdue ? "overdue" : ""}`}
+        key={d.id}
       >
-        {d.done ? "✓" : ""}
-      </button>
-      <div className="grow">
-        <strong>{d.title}</strong>
-        <p className={d.date < today() && !d.done ? "overdue" : ""}>
-          {nlDate(d.date)}
-          {d.time ? ` · ${d.time}` : " · hele dag"} ·{" "}
-          {rows.subjects.find((s) => s.id === d.subjectId)?.name}
-        </p>
-      </div>
-      <Menu>
-        <button onClick={() => setEditor({ kind: "deadlines", row: d })}>
-          Bewerken
+        <div className="deadline-date">
+          <time dateTime={d.date}>
+            {nlDate(d.date, { day: "2-digit", month: "short" })}
+          </time>
+          <span>{d.date.slice(0, 4)}</span>
+          <span>{d.time || "Hele dag"}</span>
+        </div>
+        <div className="grow">
+          <strong>{d.title}</strong>
+          <p>{rows.subjects.find((s) => s.id === d.subjectId)?.name}</p>
+          <p className="deadline-state">
+            {d.done ? "Ingeleverd" : overdue ? "Verlopen" : "Open"}
+          </p>
+        </div>
+        <button
+          className={`check ${d.done ? "checked" : ""}`}
+          aria-label={d.done ? "Deadline heropenen" : "Als ingeleverd markeren"}
+          onClick={() => save("deadlines", { ...d, done: !d.done })}
+        >
+          {d.done ? "✓" : ""}
         </button>
-        <Delete onClick={() => removeDeadline(d)} />
-      </Menu>
-    </article>
-  );
+        <Menu>
+          <button onClick={() => setEditor({ kind: "deadlines", row: d })}>
+            Bewerken
+          </button>
+          <Delete onClick={() => removeDeadline(d)} />
+        </Menu>
+      </article>
+    );
+  };
   return (
     <>
       <header className="page-head">
         <div>
-          <p className="eyebrow">Overzicht in je studie</p>
           <h1>{subject?.name || "School"}</h1>
-          <p>
-            {subject
-              ? "Taken, afspraken en gedachten bij elkaar."
-              : "Je volgende deadlines en al je vakken."}
-          </p>
         </div>
         <button
-          className="primary"
+          className={subject && tab === "tasks" ? "secondary" : "primary"}
           onClick={() => setEditor({ kind: subject ? tab : "subjects" })}
         >
           +{" "}
@@ -105,7 +120,6 @@ export default function School() {
                   key={s.id}
                   onClick={() => setSubjectId(s.id)}
                 >
-                  <span className="subject-icon">{s.name.slice(0, 1)}</span>
                   <strong>{s.name}</strong>
                   <span className="muted">
                     {
