@@ -1,0 +1,88 @@
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
+import { builtinExercises, emptyRows, id, kinds, schemas, validateRelations } from './domain';
+import type { Kind, Row, Rows } from './domain';
+const url=import.meta.env.VITE_SUPABASE_URL, key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const supabase = url&&key?createClient(url,key):null;
+export type Change={opId:string,kind:Kind,id:string,data:unknown|null};
+type Cache={rows:Rows,pending:Change[]};
+export function overlay(rows:Rows,pending:Change[]):Rows {
+ const next=structuredClone(rows);
+ for(const p of pending){const list=next[p.kind] as {id:string}[];const i=list.findIndex(r=>r.id===p.id);if(i>=0)list.splice(i,1);if(p.data)list.push(p.data as {id:string});}
+ return next;
+}
+const Context=createContext<{
+ rows:Rows;save:<K extends Kind>(kind:K,row:Row<K>)=>void;remove:(kind:Kind,id:string)=>void;
+ batch:(changes:{kind:Kind,id:string,data:unknown|null}[])=>void;importRows:(rows:Rows)=>Promise<void>;
+ status:string;error:string;notice:(s:string)=>void;demo:boolean;userId:string;logout:()=>Promise<void>;
+}> (null!);
+export const useStore=()=>useContext(Context);
+export function DataProvider({session,demo,exit,children}:{session:Session|null,demo:boolean,exit:()=>void,children:ReactNode}) {
+ const userId=session?.user.id||'local-demo';
+ const cacheKey=`progressie:v1:${url||'demo'}:${userId}`;
+ const read=():Cache=>{try {const c=JSON.parse(localStorage.getItem(cacheKey)||'null');if(c)return c;}catch{}const rows=emptyRows();return {rows,pending:[]};};
+ const current=useRef<Cache>(read());
+ const [rows,setRows]=useState(current.current.rows);
+ const [status,setStatus]=useState('Gegevens laden…');
+ const [error,setError]=useState('');
+ const busy=useRef(false), alive=useRef(true);
+ function persist(c:Cache){localStorage.setItem(cacheKey,JSON.stringify(c));current.current=c;setRows(c.rows);}
+ async function sync(){
+  if(busy.current||!alive.current)return;
+  if(demo){setStatus('Proefmodus · alleen dit apparaat');return;}
+  if(!navigator.onLine){setStatus('Lokaal bewaard · offline');return;}
+  busy.current=true;
+  try{
+   const pending=[...current.current.pending];
+   setStatus(pending.length?'Synchroniseren…':'Gegevens ophalen…');
+   const result=pending.length?await supabase!.rpc('apply_changes',{changes:pending}):await supabase!.rpc('get_progress');
+   if(result.error)throw result.error;
+   if(!alive.current)return;
+   const remote=result.data as Rows;
+   const sent=new Set(pending.map(p=>p.opId));
+   const remaining=current.current.pending.filter(p=>!sent.has(p.opId));
+   persist({rows:overlay(remote,remaining),pending:remaining});
+   setStatus(remaining.length?'Lokaal bewaard':'Gesynchroniseerd');setError('');
+   if(!remote.exercises.length&&!remaining.length)batch(builtinExercises.map(e=>({kind:'exercises',id:e.id,data:e})));
+  }catch(e){if(alive.current){setStatus('Lokaal bewaard · synchronisatie mislukt');setError(`Opslaan/ophalen mislukt: ${(e as Error).message}. Probeer opnieuw via ‘Synchroniseer’.`);}}
+  finally{busy.current=false;}
+ }
+ function batch(changes:{kind:Kind,id:string,data:unknown|null}[]){
+  setError('');
+  try {
+   const ops=changes.map(p=>({...p,opId:id(),data:p.data?schemas[p.kind].parse(p.data):null}));
+   const next=overlay(current.current.rows,ops);validateRelations(next);
+   persist({rows:next,pending:demo?[]:[...current.current.pending,...ops]});
+   setStatus(demo?'Proefmodus · alleen dit apparaat':'Lokaal bewaard');
+   if(!demo)queueMicrotask(()=>void sync());
+  }catch(e){setError((e as Error).message);throw e;}
+ }
+ async function importRows(imported:Rows){
+  if(busy.current)throw Error('Wacht tot de synchronisatie klaar is.');
+  const merged=structuredClone(current.current.rows);
+  for(const k of kinds)for(const r of imported[k]){const list=merged[k] as {id:string}[];const i=list.findIndex(x=>x.id===r.id);if(i>=0)list[i]=r;else list.push(r);}
+  validateRelations(merged);
+  if(!demo&&(!navigator.onLine||current.current.pending.length))throw Error('Synchroniseer eerst alle lokale wijzigingen vóór importeren.');
+  const ops=kinds.flatMap(k=>imported[k].map(r=>({opId:id(),kind:k,id:r.id,data:r})));
+  if(demo){persist({rows:merged,pending:[]});return;}
+  busy.current=true;
+  try{const result=await supabase!.rpc('apply_changes',{changes:ops});if(result.error)throw result.error;persist({rows:result.data as Rows,pending:[]});setStatus('Gesynchroniseerd');}
+  finally{busy.current=false;}
+ }
+ useEffect(()=>{
+  alive.current=true;
+  if(demo&&!current.current.rows.exercises.length)batch(builtinExercises.map(e=>({kind:'exercises',id:e.id,data:e})));
+  void sync();const interval=setInterval(()=>void sync(),12000);
+  const run=()=>void sync();window.addEventListener('online',run);window.addEventListener('focus',run);window.addEventListener('progress-sync',run);
+  return()=>{alive.current=false;clearInterval(interval);window.removeEventListener('online',run);window.removeEventListener('focus',run);window.removeEventListener('progress-sync',run);};
+ },[]);
+ const save=<K extends Kind>(kind:K,row:Row<K>)=>batch([{kind,id:row.id,data:row}]);
+ const logout=async()=>{
+  if(current.current.pending.length&&!confirm('Er zijn lokale wijzigingen die nog niet zijn gesynchroniseerd. Uitloggen verwijdert de lokale kopie. Toch uitloggen?'))return;
+  if(!demo){const {error}=await supabase!.auth.signOut({scope:'local'});if(error){setError(error.message);return;}}
+  alive.current=false;localStorage.removeItem(cacheKey);sessionStorage.clear();exit();
+ };
+ return <Context.Provider value={{rows,save,remove:(kind,id)=>batch([{kind,id,data:null}]),batch,importRows,status,error,notice:setError,demo,userId,logout}}>{children}</Context.Provider>;
+}
