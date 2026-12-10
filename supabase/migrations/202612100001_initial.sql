@@ -124,6 +124,35 @@ end $$;
 create constraint trigger routine_references after insert or update on public.routines deferrable initially deferred for each row execute function public.check_routine_references();
 create constraint trigger exercise_references after delete on public.exercises deferrable initially deferred for each row execute function public.check_routine_references();
 
+-- Een nieuwe naam behoudt de geschiedenis; een ander type/gewichtbegrip krijgt een nieuw ID.
+create or replace function public.preserve_exercise_semantics() returns trigger
+language plpgsql set search_path=public,pg_temp as $$
+begin
+ if new.data->>'type' is distinct from old.data->>'type' or new.data->>'weightMode' is distinct from old.data->>'weightMode' then
+  raise exception 'Maak een nieuwe oefening voor een ander registratietype of gewichtbegrip';
+ end if;
+ return new;
+end $$;
+create trigger preserve_exercise_semantics before update on public.exercises for each row execute function public.preserve_exercise_semantics();
+
+create or replace function public.check_completed_sets() returns trigger
+language plpgsql set search_path=public,pg_temp as $$
+begin
+ if exists(
+  select 1 from public.sets s
+  join public.workout_exercises we on we.user_id=s.user_id and we.id=s.workout_exercise_id
+  join public.exercises e on e.user_id=we.user_id and e.id=we.exercise_id
+  where s.user_id=auth.uid() and (s.data->>'done')::boolean and (
+   (e.data->>'type' in ('weight_reps','bodyweight','weight_time') and s.data->>'weight' is null)
+   or (e.data->>'type' in ('weight_reps','bodyweight','reps') and coalesce((s.data->>'reps')::numeric,0)<1)
+   or (e.data->>'type' in ('time','weight_time') and coalesce((s.data->>'seconds')::numeric,0)<1)
+  )
+ ) then raise exception 'Een afgeronde set mist een geldige prestatie'; end if;
+ return null;
+end $$;
+create constraint trigger valid_completed_sets after insert or update on public.sets deferrable initially deferred for each row execute function public.check_completed_sets();
+create constraint trigger valid_swapped_sets after update on public.workout_exercises deferrable initially deferred for each row execute function public.check_completed_sets();
+
 create table public.sync_receipts (
  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
  op_id uuid not null, created_at timestamptz not null default now(), primary key(user_id,op_id)
