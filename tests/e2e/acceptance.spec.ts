@@ -369,7 +369,7 @@ test("7 · identieke back-up tweemaal en ongeldig bestand laat data intact", asy
   }
   await go(page, "Boeken");
   await expect(
-    page.getByRole("heading", { name: "Back-up boek", exact: true }),
+    page.getByRole("button", { name: "Back-up boek", exact: true }),
   ).toHaveCount(1);
   await page
     .getByRole("button", { name: "Instellingen", exact: true })
@@ -383,7 +383,7 @@ test("7 · identieke back-up tweemaal en ongeldig bestand laat data intact", asy
   );
   await page.getByLabel("Sluiten", { exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Back-up boek", exact: true }),
+    page.getByRole("button", { name: "Back-up boek", exact: true }),
   ).toHaveCount(1);
 });
 test("8 · vier directe routes, herladen, toetsenbord en schermbreedte", async ({
