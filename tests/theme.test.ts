@@ -36,7 +36,7 @@ describe("Twee centrale themapaletten en contrast", () => {
     expect(css).toContain("color-scheme: light");
     expect(css).toContain("prefers-reduced-motion");
     const html = readFileSync(new URL("index.html", root), "utf8");
-    expect(html.indexOf("progressie:theme")).toBeLessThan(
+    expect(html.indexOf("theme-init.js")).toBeLessThan(
       html.indexOf('rel="stylesheet"'),
     );
     for (const name of readdirSync(new URL("src", root)).filter((n) =>

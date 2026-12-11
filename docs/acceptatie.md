@@ -61,3 +61,7 @@ De kleurrollen, tekstcontrast (minimaal 4,5:1), noodzakelijke invoerranden (mini
 Visueel bekeken: [donkere mobiele agenda](screenshots/fitness-agenda-dark-360.png) en [lichte mobiele agenda](screenshots/fitness-agenda-light-360.png), dezelfde dag en tijdelijke testgegevens. Geen horizontale overflow in de geteste schermen. Fysieke telefoonvergrendeling en een hardwaretoetsenbord op iOS/Android zijn niet nagebootst; klokverspringing, navigeren en herladen wel.
 
 Definitieve controle voor deze update: **54 browsertests geslaagd** (27 routes op beide breedtes), **28 unit-/SQL-tests geslaagd**, `npm run build` en `git diff --check` geslaagd. Testdata is lokaal en tijdelijk; er zijn in deze update geen productiemigraties uitgevoerd.
+
+## Beveiligingsreview voor eerste publicatie
+
+Zie [beveiligingsreview.md](beveiligingsreview.md) voor de bevindingen, eigenaar-RLS, geteste herstelroutes, beperking van de lokale testomgeving en de noodzakelijke handmatige publicatiecontroles. Nulmeting: 28 unit-/SQL-tests en 54 browsertests geslaagd. Na reparaties: 32 unit-/SQL-tests, 70 browsertests en 2 aanvullende productiebuildtests met afgedwongen beveiligingsheaders geslaagd. Ook npm audit, geheimenscan en normale build zijn gecontroleerd. De beveiligingsmigratie 202612110002_security.sql is uitsluitend lokaal getest en nog niet op productie uitgevoerd.

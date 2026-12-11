@@ -56,3 +56,52 @@ describe("Netlify-omgevingen", () => {
     expect(config).toContain("status = 200");
   });
 });
+
+it("weert service-role JWTs, secret keys en verbindingen met wachtwoorden uit alle VITE-variabelen", () => {
+  const jwt = (role: string) =>
+    Buffer.from("{}").toString("base64url") +
+    "." +
+    Buffer.from(JSON.stringify({ role })).toString("base64url") +
+    ".signature";
+  const env = {
+    VITE_SUPABASE_URL: "https://test.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+  };
+  for (const value of [
+    jwt("service_role"),
+    "  " + "sb_secret_" + "x".repeat(30),
+    "postgresql://test:fake-password@localhost/db",
+  ]) {
+    expect(() =>
+      resolveEnvironment({ ...env, VITE_SUPABASE_PUBLISHABLE_KEY: value }),
+    ).toThrow();
+    expect(() => resolveEnvironment({ ...env, VITE_OTHER: value })).toThrow();
+  }
+  expect(
+    resolveEnvironment({ ...env, VITE_SUPABASE_PUBLISHABLE_KEY: jwt("anon") })
+      .key,
+  ).toBe(jwt("anon"));
+  for (const value of [
+    "javascript:alert(1)",
+    "https://name:password@evil.invalid",
+    "https://evil.invalid/path",
+    "https://evil.invalid/?next=x",
+  ])
+    expect(() => resolveEnvironment({ ...env, VITE_APP_URL: value })).toThrow();
+  expect(() =>
+    resolveEnvironment({
+      ...env,
+      URL: "https://own.netlify.app",
+      VITE_APP_URL: "https://other.invalid",
+    }),
+  ).toThrow();
+  expect(() =>
+    resolveEnvironment({
+      ...env,
+      CONTEXT: "deploy-preview",
+      VITE_SUPABASE_URL: "https://prod.supabase.co",
+      PREVIEW_SUPABASE_URL: env.VITE_SUPABASE_URL,
+      PREVIEW_SUPABASE_PUBLISHABLE_KEY: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    }),
+  ).toThrow();
+});

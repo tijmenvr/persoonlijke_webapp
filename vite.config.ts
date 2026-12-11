@@ -1,4 +1,5 @@
 ﻿import { defineConfig, loadEnv } from "vite";
+import { securityHeaders } from "./scripts/security-headers";
 import react from "@vitejs/plugin-react";
 import { resolveEnvironment } from "./scripts/build-environment";
 import { APP_NAME } from "./src/config";
@@ -8,6 +9,16 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      {
+        name: "security-headers",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "_headers",
+            source: securityHeaders(url),
+          });
+        },
+      },
       {
         name: "app-title",
         transformIndexHtml: {

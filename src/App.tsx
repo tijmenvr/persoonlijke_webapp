@@ -8,10 +8,10 @@ import {
   Settings,
   Target,
 } from "lucide-react";
-import { APP_NAME, appUrl } from "./config";
+import { APP_NAME, authRedirect } from "./config";
 import { kinds, parseBackup, today, nlDate } from "./domain";
 import type { Rows } from "./domain";
-import { DataProvider, supabase, useStore } from "./store";
+import { DataProvider, supabase, useStore, authLinkRejected } from "./store";
 import { Field, Form, Modal, text } from "./ui";
 import Goals from "./Goals";
 import Fitness from "./Fitness";
@@ -296,7 +296,11 @@ export default function App() {
     [mode, setMode] = useState<"login" | "signup" | "reset" | "password">(
       "login",
     ),
-    [message, setMessage] = useState(""),
+    [message, setMessage] = useState(
+      authLinkRejected
+        ? "Deze gedeelde aanmeldlink is niet geaccepteerd. Log zelf in of vraag in deze browser een nieuwe herstellink aan."
+        : "",
+    ),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     document.title = APP_NAME;
@@ -308,6 +312,10 @@ export default function App() {
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (session) {
+        setDemo(false);
+        localStorage.removeItem("progressie:local");
+      }
       if (event === "PASSWORD_RECOVERY") setMode("password");
     });
     return () => data.subscription.unsubscribe();
@@ -371,17 +379,17 @@ export default function App() {
               setMessage("");
               try {
                 const email = text(f, "email"),
-                  password = text(f, "password");
+                  password = String(f.get("password") ?? "");
                 const result =
                   mode === "signup"
                     ? await supabase!.auth.signUp({
                         email,
                         password,
-                        options: { emailRedirectTo: appUrl + "/taken" },
+                        options: { emailRedirectTo: authRedirect() },
                       })
                     : mode === "reset"
                       ? await supabase!.auth.resetPasswordForEmail(email, {
-                          redirectTo: appUrl + "/taken",
+                          redirectTo: authRedirect(),
                         })
                       : mode === "password"
                         ? await supabase!.auth.updateUser({ password })

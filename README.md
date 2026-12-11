@@ -33,8 +33,9 @@ Voor een **leeg project**: open elk bestand, kopieer de volledige inhoud en voer
 
 1. `supabase/migrations/202612100001_initial.sql`
 2. `supabase/migrations/202612110001_tasks_fitness_weight.sql`
+3. `supabase/migrations/202612110002_security.sql`
 
-Als migratie 1 al is toegepast, voer uitsluitend migratie 2 uit. Voer de eerste migratie niet opnieuw over bestaande tabellen uit. Maak vóór een productie-update een back-up. Test beide bestanden eerst op een afzonderlijk testproject. Productiemigratie en merge naar `main` vereisen apart akkoord; deze instructies voeren niets uit.
+Als migratie 1 al is toegepast, voer alleen de nog ontbrekende migraties 2 en 3 uit. Als migraties 1 en 2 al aanwezig zijn, is uitsluitend migratie 3 nodig. Voer de eerste migratie niet opnieuw over bestaande tabellen uit. Maak vóór een productie-update een back-up. Test beide bestanden eerst op een afzonderlijk testproject. Productiemigratie en merge naar `main` vereisen apart akkoord; deze instructies voeren niets uit.
 
 De tweede migratie is additief: bestaande doelen, boeken, workouts, trainingssets en School blijven behouden. De oorspronkelijke doelvelden blijven bestaan; dag/week worden in de interface Taken, maand/jaar Langetermijntaken. Een optionele positie bewaart de taakvolgorde. Bestaande records zonder positie hebben een vaste ID-volgorde. Er wordt niets naar een archief verplaatst. De nieuwe tabel `body_weights` heeft eigenaar-RLS en maximaal één meting per account/dag. De bestaande transactionele RPC's worden uitgebreid; RLS en samengestelde foreign keys blijven actief.
 
@@ -66,7 +67,7 @@ npm run test:e2e
 npm run build
 ```
 
-Unit-/SQL-tests gebruiken een tijdelijke PGlite-database met een echte PostgreSQL-engine. Beide migraties draaien ongewijzigd. Een upgradeproef vult de eerste database, voert de tweede migratie uit en vergelijkt alle bestaande records. RLS wordt met twee gesimuleerde identiteiten getest; dit test geen echte Supabase Auth.
+Unit-/SQL-tests gebruiken een tijdelijke PGlite-database met een echte PostgreSQL-engine. De migraties draaien ongewijzigd. Een upgradeproef vult de eerste database, voert de tweede migratie uit en vergelijkt alle bestaande records. RLS wordt met twee gesimuleerde identiteiten getest; dit test geen echte Supabase Auth.
 
 Playwright start een afzonderlijke test-API op `127.0.0.1:54329` en Vite op poort **5184**, zodat een eigen ontwikkelserver op 5173 kan blijven draaien. De tests gebruiken tijdelijke accounts/gegevens en Chrome op 1440 × 1000 en 360 × 800. Auth en REST zijn lokaal gesimuleerd; de SQL is echt. Details en beperkingen: `docs/acceptatie.md`. Fouttraces staan in `test-results` en worden niet gecommit.
 
@@ -107,3 +108,23 @@ Fitness opent met **Agenda**. De maand heeft maandag als eerste weekdag, markeri
 **Instellingen ? Weergave** wisselt direct tussen Donker (zwart) en Licht (wit), beide met oranje accent. De voorkeur staat op dit apparaat onder progressie:theme en wordt in index.html v??r de stylesheet toegepast. Zonder voorkeur is het thema donker. Accenttekst en focus op wit gebruiken een donkerder oranje voor contrast; primaire oranje knoppen hebben zwarte tekst. De tabellen en opgeslagen accountgegevens veranderen niet; er is voor deze update geen migratie nodig.
 
 Mobiele voorbeelden: [donkere agenda](docs/screenshots/fitness-agenda-dark-360.png) en [lichte agenda](docs/screenshots/fitness-agenda-light-360.png).
+
+## Beveiligingsreview voor publicatie
+
+Zie [het beveiligingsrapport](docs/beveiligingsreview.md) voor de bevindingen, testbewijzen en resterende dashboardcontroles. De review verandert geen productie-instellingen of echte gegevens.
+
+De nieuwe additieve migratie 202612110002_security.sql begrenst bulkverzoeken en maakt database-/functierechten expliciet. Voer deze eerst op het testproject uit; productie uitsluitend na akkoord. Daarna kan de nieuwe frontend worden uitgerold. Voor een reeds ingericht project worden de eerdere migraties en setup.sql niet opnieuw uitgevoerd.
+
+De frontend gebruikt nu PKCE voor e-mailbevestiging en wachtwoordherstel. Gedeelde links met een direct sessietoken worden genegeerd. Vraag voor herstel een nieuwe link aan in dezelfde browser waarin je hem opent. Er is geen registratiebeperking of CAPTCHA toegevoegd; die instellingen blijven een afzonderlijke dashboardkeuze.
+
+Nieuwe builds genereren dist/_headers met CSP, anti-framing, no-referrer, noodzakelijke bron- en netwerktoestemming en cachebeleid. De CSP kent alleen de backend van die build. De thema-initialisatie staat in public/theme-init.js en Zod werkt zonder runtime codegeneratie. Preview-builds vereisen de eigen HTTPS-testbackend en DEPLOY_PRIME_URL; een productiebuild vereist een geldige eigen URL en publieke sleutel. De build weigert bekende geheime sleutels in VITE-variabelen, waaronder oude service_role-JWTs.
+
+Aanvullende lokale controles:
+
+```powershell
+node scripts/security-scan.mjs
+npm audit
+npm run test:e2e -- --config=playwright.security.config.ts
+```
+
+De laatste opdracht maakt een geisoleerde productiebuild met een tijdelijke lokale test-API; zij test geen echte Supabase-e-mails of Netlify-edge. Run daarna npm run build om de gewone build opnieuw te maken. De scanner toont uitsluitend bestand/regel/type; publieke project-URL en publishable key zijn bij dit ontwerp verwacht. Scanresultaten zijn geen algemene garantie tegen ieder mogelijk geheim.

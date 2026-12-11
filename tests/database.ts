@@ -3,7 +3,10 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 export const userA = "11111111-1111-4111-8111-111111111111";
 export const userB = "22222222-2222-4222-8222-222222222222";
-export async function createDatabase(initialOnly = false) {
+export async function createDatabase(
+  initialOnly = false,
+  supabaseDefaults = false,
+) {
   const db = new PGlite();
   await db.exec(`create role anon nologin; create role authenticated nologin;
  create schema auth; create table auth.users(id uuid primary key);
@@ -11,6 +14,10 @@ export async function createDatabase(initialOnly = false) {
  grant usage on schema public,auth to authenticated,anon;
  grant execute on function auth.uid() to authenticated,anon;
  insert into auth.users values('${userA}'),('${userB}');`);
+  if (supabaseDefaults)
+    await db.exec(
+      "alter default privileges in schema public grant all on tables to anon,authenticated; alter default privileges in schema public grant all on functions to anon,authenticated;",
+    );
   await db.exec(
     await readFile(
       new URL(
@@ -25,6 +32,16 @@ export async function createDatabase(initialOnly = false) {
       await readFile(
         new URL(
           "../supabase/migrations/202612110001_tasks_fitness_weight.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+  if (!initialOnly)
+    await db.exec(
+      await readFile(
+        new URL(
+          "../supabase/migrations/202612110002_security.sql",
           import.meta.url,
         ),
         "utf8",

@@ -1,3 +1,4 @@
+import { rejectImplicitAuthLink } from "./authLinks";
 import { syncErrorMessage } from "./syncErrors";
 import { missingCatalog } from "./library";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -9,9 +10,10 @@ import { emptyRows, id, kinds, schemas, validateRelations } from "./domain";
 import type { Kind, Row, Rows } from "./domain";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const authLinkRejected = rejectImplicitAuthLink();
 export const supabase =
   url && key && key !== "VUL_HIER_JE_PUBLISHABLE_KEY_IN"
-    ? createClient(url, key)
+    ? createClient(url, key, { auth: { flowType: "pkce" } })
     : null;
 export type Change = {
   opId: string;
@@ -81,7 +83,44 @@ export function DataProvider({
   const [feedback, setFeedback] = useState("");
   const busy = useRef(false),
     alive = useRef(true);
+  const controller = useRef(new AbortController());
+  function clearAccountCache() {
+    localStorage.removeItem(cacheKey);
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(`progressie:timer:${userId}:`))
+        localStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith(`progressie:view:${userId}:`))
+        sessionStorage.removeItem(key);
+  }
+  async function ownedRpc(
+    name: "get_progress" | "apply_changes",
+    args?: { changes: Change[] },
+  ) {
+    const { data, error } = await supabase!.auth.getSession();
+    if (
+      error ||
+      !alive.current ||
+      controller.current.signal.aborted ||
+      data.session?.user.id !== userId
+    )
+      throw Error(
+        "Je sessie is veranderd of verlopen. Log opnieuw in; lokale wijzigingen blijven bij het oorspronkelijke account.",
+      );
+    const result = await supabase!
+      .rpc(name, args)
+      .setHeader("Authorization", `Bearer ${data.session.access_token}`)
+      .abortSignal(controller.current.signal);
+    if (!alive.current || controller.current.signal.aborted)
+      throw new DOMException("Account gesloten", "AbortError");
+    if (result.status === 401)
+      throw Error(
+        "Je sessie is verlopen of geweigerd. Log opnieuw in; je wijzigingen blijven lokaal bewaard bij dit account.",
+      );
+    return result;
+  }
   function persist(c: Cache) {
+    if (!alive.current) return;
     localStorage.setItem(cacheKey, JSON.stringify(c));
     current.current = c;
     setRows(c.rows);
@@ -102,8 +141,8 @@ export function DataProvider({
       const pending = [...current.current.pending];
       setStatus(pending.length ? "Synchroniseren…" : "Gegevens ophalen…");
       const result = pending.length
-        ? await supabase!.rpc("apply_changes", { changes: pending })
-        : await supabase!.rpc("get_progress");
+        ? await ownedRpc("apply_changes", { changes: pending })
+        : await ownedRpc("get_progress");
       if (result.error) throw result.error;
       if (!alive.current) return;
       const remote = { ...emptyRows(), ...result.data } as Rows;
@@ -135,6 +174,7 @@ export function DataProvider({
     }
   }
   function batch(changes: { kind: Kind; id: string; data: unknown | null }[]) {
+    if (!alive.current) return;
     setError("");
     try {
       const ops = changes.map((p) => ({
@@ -190,7 +230,7 @@ export function DataProvider({
     }
     busy.current = true;
     try {
-      const result = await supabase!.rpc("apply_changes", { changes: ops });
+      const result = await ownedRpc("apply_changes", { changes: ops });
       if (result.error) throw result.error;
       persist({ rows: result.data as Rows, pending: [] });
       setStatus("Gesynchroniseerd");
@@ -200,6 +240,16 @@ export function DataProvider({
   }
   useEffect(() => {
     alive.current = true;
+    controller.current = new AbortController();
+    const subscription = !demo
+      ? supabase!.auth.onAuthStateChange((_event, next) => {
+          if (next?.user.id !== userId) {
+            alive.current = false;
+            controller.current.abort();
+            clearAccountCache();
+          }
+        }).data.subscription
+      : null;
     if (demo && missingCatalog(current.current.rows.exercises).length)
       batch(
         missingCatalog(current.current.rows.exercises).map((e) => ({
@@ -216,6 +266,8 @@ export function DataProvider({
     window.addEventListener("progress-sync", run);
     return () => {
       alive.current = false;
+      controller.current.abort();
+      subscription?.unsubscribe();
       clearInterval(interval);
       window.removeEventListener("online", run);
       window.removeEventListener("focus", run);
@@ -237,21 +289,18 @@ export function DataProvider({
       )
     )
       return;
+    alive.current = false;
+    controller.current.abort();
     if (!demo) {
       const { error } = await supabase!.auth.signOut({ scope: "local" });
       if (error) {
-        setError(error.message);
+        alive.current = true;
+        controller.current = new AbortController();
+        setError("Uitloggen mislukt. Probeer opnieuw.");
         return;
       }
     }
-    alive.current = false;
-    localStorage.removeItem(cacheKey);
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith(`progressie:timer:${userId}:`))
-        localStorage.removeItem(key);
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(`progressie:view:${userId}:`))
-        sessionStorage.removeItem(key);
+    clearAccountCache();
     exit();
   };
   return (

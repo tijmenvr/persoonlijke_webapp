@@ -1,4 +1,6 @@
 import { z } from "zod";
+// Valideer zonder runtime codegeneratie, zodat script-src self voldoende blijft.
+z.config({ jitless: true });
 export const id = () => crypto.randomUUID();
 const uuid = z.uuid();
 const title = z.string().trim().min(1).max(200);
@@ -261,7 +263,19 @@ export function validateRelations(rows: Rows) {
     )
       throw Error("Taak en deadline moeten bij hetzelfde vak horen.");
 }
+export const MAX_BACKUP_ROWS = 20000;
 export function parseBackup(value: unknown): Rows {
+  const data = (value as { data?: Record<string, unknown> })?.data;
+  if (
+    data &&
+    typeof data === "object" &&
+    !Array.isArray(data) &&
+    Object.values(data).reduce<number>(
+      (n, list) => n + (Array.isArray(list) ? list.length : 0),
+      0,
+    ) > MAX_BACKUP_ROWS
+  )
+    throw Error("Back-up bevat meer dan 20000 records.");
   const root = z
     .strictObject({
       version: z.literal(1),
@@ -272,8 +286,8 @@ export function parseBackup(value: unknown): Rows {
             kinds.map((k) => [
               k,
               k === "body_weights"
-                ? z.array(schemas[k]).default([])
-                : z.array(schemas[k]),
+                ? z.array(schemas[k]).max(MAX_BACKUP_ROWS).default([])
+                : z.array(schemas[k]).max(MAX_BACKUP_ROWS),
             ]),
           ) as unknown as {
             [K in Kind]: z.ZodArray<(typeof schemas)[K]>;
