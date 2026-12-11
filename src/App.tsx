@@ -17,6 +17,7 @@ import Goals from "./Goals";
 import Fitness from "./Fitness";
 import Books from "./Books";
 import School from "./School";
+import Updates from "./Updates";
 import { useKeyboardViewport } from "./useKeyboardViewport";
 const tabs = [
   { key: "taken", label: "Taken", icon: Target },
@@ -24,7 +25,13 @@ const tabs = [
   { key: "boeken", label: "Boeken", icon: BookOpen },
   { key: "school", label: "School", icon: GraduationCap },
 ];
-function SettingsPanel({ onClose }: { onClose: () => void }) {
+function SettingsPanel({
+  onClose,
+  onUpdates,
+}: {
+  onClose: () => void;
+  onUpdates: () => void;
+}) {
   const { rows, importRows, logout, demo, notice } = useStore();
   const [backup, setBackup] = useState<Rows | null>(null),
     [error, setError] = useState(""),
@@ -55,6 +62,9 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
           : "Je gegevens zijn privé en gekoppeld aan je account."}
       </p>
       <Appearance />
+      <button className="open-row row-main" onClick={onUpdates}>
+        Updates <span aria-hidden="true">›</span>
+      </button>
       <h3>Back-up</h3>
       <button className="secondary" onClick={download}>
         Alle gegevens exporteren (JSON)
@@ -102,6 +112,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
                       tasks: "taken",
                       deadlines: "deadlines",
                       notes: "notities",
+                      ideas: "verbeterideeën",
                     }[k]
                   }
                   : {backup[k].length}
@@ -160,7 +171,7 @@ function Shell() {
       history.replaceState(null, "", "/taken");
     }
     const saved = localStorage.getItem(lastKey);
-    return tabs.some((t) => t.key === p)
+    return p === "updates" || tabs.some((t) => t.key === p)
       ? p
       : tabs.some((t) => t.key === saved)
         ? saved!
@@ -196,7 +207,6 @@ function Shell() {
         >
           <span>{APP_NAME}</span>
         </a>
-        <p className="nav-caption">MIJN RUIMTE</p>
         <nav aria-label="Hoofdnavigatie">
           {tabs.map((t) => (
             <button
@@ -277,12 +287,22 @@ function Shell() {
             <Fitness resumeOnOpen={resumeFitness} />
           ) : section === "boeken" ? (
             <Books />
+          ) : section === "updates" ? (
+            <Updates />
           ) : (
             <School />
           )}
         </main>
       </div>
-      {settings && <SettingsPanel onClose={() => setSettings(false)} />}
+      {settings && (
+        <SettingsPanel
+          onClose={() => setSettings(false)}
+          onUpdates={() => {
+            setSettings(false);
+            go("updates");
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -51,7 +51,7 @@ const server = createServer((req, res) => {
       };
       if (req.url === "/__test/reset") {
         await db.exec(
-          "reset role; truncate public.goals,public.exercises,public.routines,public.workouts,public.workout_exercises,public.sets,public.books,public.subjects,public.deadlines,public.tasks,public.notes,public.body_weights,public.sync_receipts;",
+          "reset role; truncate public.goals,public.exercises,public.routines,public.workouts,public.workout_exercises,public.sets,public.books,public.subjects,public.deadlines,public.tasks,public.notes,public.body_weights,public.ideas,public.sync_receipts;",
         );
         send({ ok: true });
         return;

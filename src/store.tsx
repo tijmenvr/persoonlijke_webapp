@@ -232,7 +232,10 @@ export function DataProvider({
     try {
       const result = await ownedRpc("apply_changes", { changes: ops });
       if (result.error) throw result.error;
-      persist({ rows: result.data as Rows, pending: [] });
+      persist({
+        rows: { ...emptyRows(), ...result.data } as Rows,
+        pending: [],
+      });
       setStatus("Gesynchroniseerd");
     } finally {
       busy.current = false;

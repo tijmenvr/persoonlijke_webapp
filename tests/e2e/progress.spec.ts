@@ -52,6 +52,10 @@ test("Nederlandse en Engelse catalogus, filters en idempotente herimport", async
   await login(page);
   await go(page, "Fitness");
   await page.getByRole("button", { name: "+ Training starten" }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Vrije krachttraining starten", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "+ Oefening toevoegen", exact: true })
     .click();
@@ -199,8 +203,13 @@ test("87,5 kg, bijwerken op dezelfde dag, grafiek, export en verwijderen", async
   await page.getByLabel("Lichaamsgewicht (kg)", { exact: true }).fill("87,2");
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Alle metingen", exact: true })
+    .click();
   await expect(
-    page.getByRole("region", { name: "Gewichtsgeschiedenis" }).locator(".item"),
+    page
+      .getByRole("region", { name: "Gewichtsgeschiedenis" })
+      .locator(".open-row"),
   ).toHaveCount(1);
   await page
     .getByRole("region", { name: "Gewichtsgeschiedenis" })
@@ -208,11 +217,15 @@ test("87,5 kg, bijwerken op dezelfde dag, grafiek, export en verwijderen", async
     .click();
   await page.getByLabel("Lichaamsgewicht (kg)", { exact: true }).fill("87,1");
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Terug naar gewichtsoverzicht" })
+    .click();
   await expect(page.locator(".latest-weight")).toHaveText("87,1 kg");
   await page.locator(".weight-chart g").click();
   await expect(
-    page.getByRole("status").filter({ hasText: "87,1 kg" }),
+    page.getByRole("dialog").filter({ hasText: "87,1 kg" }),
   ).toBeVisible();
+  await page.getByLabel("Sluiten", { exact: true }).click();
   await synced(page);
   await page.reload();
   await page.getByRole("button", { name: "Gewicht", exact: true }).click();
@@ -233,9 +246,15 @@ test("87,5 kg, bijwerken op dezelfde dag, grafiek, export en verwijderen", async
   expect(backup.data.body_weights).toHaveLength(1);
   expect(backup.data.body_weights[0].kg).toBe(87.1);
   await page.getByLabel("Sluiten", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Alle metingen", exact: true })
+    .click();
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Meting verwijderen", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Terug naar gewichtsoverzicht" })
     .click();
   await expect(page.locator(".latest-weight")).toHaveText("Nog geen meting");
 });

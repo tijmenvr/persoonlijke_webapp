@@ -7,7 +7,7 @@ begin;
 do $check$
 begin
  if to_regclass('public.goals') is not null then
-  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), inclusief 202612110002_security.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
+  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612110003_sports_notes_ideas.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
  end if;
 end $check$;
 
@@ -384,6 +384,228 @@ end $acl$;
 revoke all on function public.get_progress(), public.apply_changes(jsonb), public.valid_progress_data(text,jsonb), public.check_routine_references(), public.preserve_exercise_semantics(), public.check_completed_sets() from public, anon, authenticated;
 grant execute on function public.get_progress(), public.apply_changes(jsonb), public.valid_progress_data(text,jsonb) to authenticated;
 notify pgrst, 'reload schema';
+
+-- Bron: supabase/migrations/202612110003_sports_notes_ideas.sql
+-- Additief: sportgegevens als sessiesnapshot, meetnotities en private verbeterideeën.
+-- Geen bestaande records worden gewijzigd. Alleen uitvoeren na eigenaarakkoord.
+
+create schema if not exists app_private;
+revoke all on schema app_private from public,anon;
+grant usage on schema app_private to authenticated;
+create or replace function app_private.valid_progress_data_v3(kind text, d jsonb)
+returns boolean language plpgsql immutable set search_path = public, pg_temp as $$
+declare k text; v jsonb; required text[]; allowed text[]; n numeric;
+begin
+ if jsonb_typeof(d) <> 'object' or d->>'id' is null then return false; end if;
+ perform (d->>'id')::uuid;
+ required := case kind
+ when 'body_weights' then array['id','date','kg']
+ when 'goals' then array['id','title','period','date','target','count','done']
+ when 'exercises' then array['id','name','type','weightMode','custom']
+ when 'routines' then array['id','name','items']
+ when 'workouts' then array['id','name','startedAt','endedAt','routineId']
+ when 'workout_exercises' then array['id','workoutId','exerciseId','position']
+ when 'sets' then array['id','workoutExerciseId','position','weight','reps','seconds','done']
+ when 'books' then array['id','title','author','pages','page','note','status','readDate']
+ when 'subjects' then array['id','name','archived']
+ when 'deadlines' then array['id','subjectId','title','date','time','done']
+ when 'tasks' then array['id','subjectId','title','done','deadlineId']
+ when 'notes' then array['id','subjectId','title','text','updatedAt'] end;
+ if required is null or not d ?& required then return false; end if;
+ allowed := required;
+ if kind='goals' then allowed:=allowed||array['position']; end if;
+ if kind='body_weights' and (jsonb_typeof(d->'kg')<>'number' or (d->>'kg')::numeric<=0 or (d->>'kg')::numeric>1000) then return false; end if;
+ for k in select jsonb_object_keys(d) loop if not k=any(allowed) then return false; end if; end loop;
+ for k,v in select * from jsonb_each(d) loop
+  if k in ('done','archived','custom') and jsonb_typeof(v)<>'boolean' then return false; end if;
+  if k in ('title','name','author','note','text','period','type','weightMode','status') and jsonb_typeof(v)<>'string' then return false; end if;
+  if k in ('name','title') and (length(v#>>'{}')>200 or (kind<>'notes' and length(trim(v#>>'{}'))=0)) then return false; end if;
+  if k in ('note','text') and length(v#>>'{}')>50000 then return false; end if;
+  if k='text' and length(v#>>'{}')=0 then return false; end if;
+  if k='author' and length(v#>>'{}')>200 then return false; end if;
+  if k in ('workoutId','workoutExerciseId','exerciseId','subjectId','deadlineId','routineId') then
+   if v='null'::jsonb then if k not in ('deadlineId','routineId') then return false; end if;
+   else if jsonb_typeof(v)<>'string' then return false; end if; perform (v#>>'{}')::uuid; end if;
+  end if;
+  if k in ('position','target','count','weight','reps','seconds','pages','page') then
+   if v='null'::jsonb then if k not in ('target','weight','reps','seconds','pages') then return false; end if;
+   else
+    if jsonb_typeof(v)<>'number' then return false; end if;
+    n:=(v#>>'{}')::numeric;
+    if n<0 or n>1000000 or (k not in ('weight','position') and n<>trunc(n)) or (k in ('target','pages') and n<1) then return false; end if;
+   end if;
+  end if;
+  if k in ('date','readDate') then
+   if v='null'::jsonb then if k<>'readDate' then return false; end if;
+   else if jsonb_typeof(v)<>'string' or (v#>>'{}') !~ '^\d{4}-\d{2}-\d{2}$' then return false; end if; perform (v#>>'{}')::date; end if;
+  end if;
+  if k in ('startedAt','endedAt','updatedAt') then
+   if v='null'::jsonb then if k<>'endedAt' then return false; end if;
+   else if jsonb_typeof(v)<>'string' or (v#>>'{}') !~ '^\d{4}-\d{2}-\d{2}T.*Z$' then return false; end if; perform (v#>>'{}')::timestamptz; end if;
+  end if;
+  if k='time' and v<>'null'::jsonb and (jsonb_typeof(v)<>'string' or (v#>>'{}') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') then return false; end if;
+ end loop;
+ if kind='goals' then
+  if d->>'period' not in ('day','week','month','year') then return false; end if;
+  if d->>'date' <> to_char(date_trunc(d->>'period',(d->>'date')::date::timestamp),'YYYY-MM-DD') then return false; end if;
+ end if;
+ if kind='exercises' and (d->>'type' not in ('weight_reps','reps','bodyweight','time','weight_time') or d->>'weightMode' not in ('total','per_hand','extra')) then return false; end if;
+ if kind='workouts' and d->>'endedAt' is not null and (d->>'endedAt')::timestamptz < (d->>'startedAt')::timestamptz then return false; end if;
+ if kind='books' and (d->>'status' not in ('wish','reading','read') or (d->>'pages' is not null and (d->>'page')::numeric>(d->>'pages')::numeric) or (d->>'status'='read' and d->>'readDate' is null)) then return false; end if;
+ if kind='routines' then
+  if jsonb_typeof(d->'items')<>'array' or jsonb_array_length(d->'items')>100 then return false; end if;
+  for v in select * from jsonb_array_elements(d->'items') loop
+   if jsonb_typeof(v)<>'object' or not v ?& array['exerciseId','sets'] or (select count(*) from jsonb_object_keys(v))<>2 then return false; end if;
+   perform (v->>'exerciseId')::uuid;
+   if v->>'exerciseId' is null or jsonb_typeof(v->'sets')<>'number' or (v->>'sets')::numeric<1 or (v->>'sets')::numeric>100 or (v->>'sets')::numeric<>trunc((v->>'sets')::numeric) then return false; end if;
+  end loop;
+ end if;
+ return true;
+exception when others then return false;
+end $$;
+revoke all on function app_private.valid_progress_data_v3(text,jsonb) from public,anon,authenticated;
+grant execute on function app_private.valid_progress_data_v3(text,jsonb) to authenticated;
+
+create or replace function public.valid_progress_data(kind text, d jsonb)
+returns boolean language plpgsql immutable set search_path=public,pg_temp as $$
+declare sport text; b jsonb; k text; v jsonb; fields text[]; cursor_time timestamptz; pending boolean:=false;
+begin
+ if jsonb_typeof(d) is distinct from 'object' then return false; end if;
+ if kind='ideas' then
+  if not d ?& array['id','title','details','done'] or (select count(*) from jsonb_object_keys(d))<>4 then return false; end if;
+  perform (d->>'id')::uuid;
+  return jsonb_typeof(d->'id')='string' and jsonb_typeof(d->'title')='string' and length(trim(d->>'title')) between 1 and 200 and jsonb_typeof(d->'details')='string' and length(d->>'details')<=50000 and jsonb_typeof(d->'done')='boolean';
+ end if;
+ if kind='body_weights' then
+  if d ? 'note' and (jsonb_typeof(d->'note') is distinct from 'string' or length(d->>'note')>50000) then return false; end if;
+  return app_private.valid_progress_data_v3(kind,d-'note');
+ end if;
+ if kind not in ('routines','workouts') then return app_private.valid_progress_data_v3(kind,d); end if;
+ sport:=coalesce(d->>'sport','strength');
+ if d ? 'sport' and jsonb_typeof(d->'sport') is distinct from 'string' then return false; end if;
+ if sport not in ('strength','cardio','hyrox') then return false; end if;
+ if sport='cardio' then
+  if jsonb_typeof(d->'activity') is distinct from 'string' or d->>'activity' not in ('run','treadmill','cycle','bike','row','ski','elliptical','stairs','walk') then return false; end if;
+  if d ? 'distanceKm' and d->'distanceKm'<>'null'::jsonb and (jsonb_typeof(d->'distanceKm')<>'number' or (d->>'distanceKm')::numeric<=0 or (d->>'distanceKm')::numeric>1000000) then return false; end if;
+ elsif d ?| array['activity','distanceKm'] then return false;
+ end if;
+ if sport<>'strength' and kind='routines' and d->'items'<>'[]'::jsonb then return false; end if;
+ if sport='hyrox' then
+  if jsonb_typeof(d->'steps') is distinct from 'array' or jsonb_array_length(d->'steps') not between 1 and 100 then return false; end if;
+  if (select count(distinct value->>'id') from jsonb_array_elements(d->'steps'))<>jsonb_array_length(d->'steps') then return false; end if;
+  fields:=array['id','activity','target','unit','weight'];
+  if kind='workouts' then fields:=fields||array['startedAt','endedAt','actual']; cursor_time:=(d->>'startedAt')::timestamptz; end if;
+  for b in select * from jsonb_array_elements(d->'steps') loop
+   if jsonb_typeof(b) is distinct from 'object' or not b ?& fields or exists(select 1 from jsonb_object_keys(b) x where not x=any(fields)) then return false; end if;
+   perform (b->>'id')::uuid;
+   if jsonb_typeof(b->'id')<>'string' or jsonb_typeof(b->'activity')<>'string' or b->>'activity' not in ('run','ski','sled_push','sled_pull','burpees','row','carry','lunges','wall_balls') then return false; end if;
+   if b->>'unit' is distinct from (case when b->>'activity'='wall_balls' then 'reps' else 'm' end) then return false; end if;
+   if jsonb_typeof(b->'target')<>'number' or (b->>'target')::numeric<=0 or (b->>'target')::numeric>1000000 then return false; end if;
+   if b->'weight'<>'null'::jsonb and (jsonb_typeof(b->'weight')<>'number' or (b->>'weight')::numeric<0 or (b->>'weight')::numeric>1000000) then return false; end if;
+   if kind='workouts' then
+    if b->'actual'<>'null'::jsonb and (jsonb_typeof(b->'actual')<>'number' or (b->>'actual')::numeric<0 or (b->>'actual')::numeric>1000000) then return false; end if;
+    foreach k in array array['startedAt','endedAt'] loop
+     v:=b->k;
+     if v<>'null'::jsonb then
+      if jsonb_typeof(v)<>'string' or (v#>>'{}') !~ '^\d{4}-\d{2}-\d{2}T.*Z$' then return false; end if;
+      perform (v#>>'{}')::timestamptz;
+     end if;
+    end loop;
+    if pending then
+     if b->>'startedAt' is not null or b->>'endedAt' is not null then return false; end if;
+    else
+     if b->>'startedAt' is null or (b->>'startedAt')::timestamptz is distinct from cursor_time then return false; end if;
+     if b->>'endedAt' is null then pending:=true;
+     else
+      if (b->>'endedAt')::timestamptz<cursor_time then return false; end if;
+      cursor_time:=(b->>'endedAt')::timestamptz;
+     end if;
+    end if;
+   end if;
+  end loop;
+  if kind='workouts' and ((d->>'endedAt' is not null and (pending or cursor_time is distinct from (d->>'endedAt')::timestamptz)) or (d->>'endedAt' is null and not pending)) then return false; end if;
+ elsif d ? 'steps' then return false;
+ end if;
+ return app_private.valid_progress_data_v3(kind,d-array['sport','activity','distanceKm','steps']);
+exception when others then return false;
+end $$;
+
+create table public.ideas (
+ id uuid not null, user_id uuid not null default auth.uid() references auth.users(id) on delete cascade, data jsonb not null,
+ primary key(user_id,id), constraint valid_data check(public.valid_progress_data('ideas',data) and id=(data->>'id')::uuid)
+);
+alter table public.ideas enable row level security;
+create policy own_records on public.ideas for all to authenticated using ((select auth.uid())=user_id) with check ((select auth.uid())=user_id);
+revoke all on public.ideas from public,anon,authenticated;
+grant select,insert,update,delete on public.ideas to authenticated;
+
+create or replace function public.get_progress() returns jsonb language plpgsql stable security invoker set search_path=public,pg_temp as $$
+declare result jsonb:='{}'; t text; items jsonb;
+begin
+ if auth.uid() is null then raise exception 'Log eerst in'; end if;
+ foreach t in array array['goals','exercises','routines','workouts','workout_exercises','sets','books','subjects','deadlines','tasks','notes','body_weights','ideas'] loop
+  execute format('select coalesce(jsonb_agg(data order by id),''[]''::jsonb) from public.%I where user_id=auth.uid()',t) into items;
+  result:=result||jsonb_build_object(t,items);
+ end loop;
+ return result;
+end $$;
+-- Tombstones blijven buiten back-ups en de Data API, maar vallen onder dezelfde accountgrens.
+create table app_private.deleted_training_records (
+ user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+ kind text not null check(kind in ('workouts','workout_exercises','sets')), id uuid not null,
+ primary key(user_id,kind,id)
+);
+alter table app_private.deleted_training_records enable row level security;
+create policy own_records on app_private.deleted_training_records for all to authenticated using ((select auth.uid())=user_id) with check ((select auth.uid())=user_id);
+revoke all on app_private.deleted_training_records from public,anon,authenticated;
+grant select,insert on app_private.deleted_training_records to authenticated;
+
+create or replace function public.apply_changes(changes jsonb) returns jsonb
+language plpgsql security invoker set search_path=public,pg_temp as $$
+declare c jsonb; k text; row_id uuid; operation_id uuid; inserted integer;
+begin
+ if auth.uid() is null then raise exception 'Log eerst in'; end if;
+ if jsonb_typeof(changes) is distinct from 'array' or pg_column_size(changes)>10485760 or jsonb_array_length(changes)>20000 then raise exception 'Ongeldige wijzigingslijst'; end if;
+ -- Serialiseert gelijktijdige transacties van hetzelfde account, inclusief retries.
+ perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text,0));
+ -- Leg kinderen vast voordat de batch ze verwijdert. Dit blokkeert ook oude offline-upserts.
+ insert into app_private.deleted_training_records(user_id,kind,id)
+ select auth.uid(),'sets',s.id from public.sets s
+ join public.workout_exercises e on e.user_id=s.user_id and e.id=s.workout_exercise_id
+ where s.user_id=auth.uid() and exists(select 1 from jsonb_array_elements(changes) x where x->>'kind'='workouts' and x->'data'='null'::jsonb and x->>'id'=e.workout_id::text) on conflict do nothing;
+ insert into app_private.deleted_training_records(user_id,kind,id)
+ select auth.uid(),'workout_exercises',e.id from public.workout_exercises e where e.user_id=auth.uid()
+ and exists(select 1 from jsonb_array_elements(changes) x where x->>'kind'='workouts' and x->'data'='null'::jsonb and x->>'id'=e.workout_id::text) on conflict do nothing;
+ insert into app_private.deleted_training_records(user_id,kind,id)
+ select auth.uid(),'workouts',(x->>'id')::uuid from jsonb_array_elements(changes) x where x->>'kind'='workouts' and x->'data'='null'::jsonb on conflict do nothing;
+ insert into app_private.deleted_training_records(user_id,kind,id)
+ select auth.uid(),'workout_exercises',(x->>'id')::uuid from jsonb_array_elements(changes) x where x->>'kind'='workout_exercises'
+ and exists(select 1 from app_private.deleted_training_records t where t.user_id=auth.uid() and t.kind='workouts' and t.id::text=x->'data'->>'workoutId') on conflict do nothing;
+ for c in select * from jsonb_array_elements(changes) loop
+  if jsonb_typeof(c) is distinct from 'object' or not c ?& array['kind','id','opId','data'] or exists(select 1 from jsonb_object_keys(c) x where x not in ('kind','id','opId','data')) then raise exception 'Ongeldige wijziging'; end if;
+  k:=c->>'kind'; row_id:=(c->>'id')::uuid; operation_id:=(c->>'opId')::uuid;
+  if k is null or k not in ('goals','exercises','routines','workouts','workout_exercises','sets','books','subjects','deadlines','tasks','notes','body_weights','ideas') or row_id is null or operation_id is null or not c ? 'data' then raise exception 'Ongeldige wijziging'; end if;
+  insert into public.sync_receipts(user_id,op_id) values(auth.uid(),operation_id) on conflict do nothing;
+  get diagnostics inserted=row_count;
+  if inserted=0 then continue; end if;
+  if c->'data'<>'null'::jsonb and (
+   exists(select 1 from app_private.deleted_training_records t where t.user_id=auth.uid() and t.kind=k and t.id=row_id)
+   or (k='sets' and exists(select 1 from app_private.deleted_training_records t where t.user_id=auth.uid() and t.kind='workout_exercises' and t.id::text=c->'data'->>'workoutExerciseId'))
+  ) then continue; end if;
+  if c->'data'='null'::jsonb then
+   execute format('delete from public.%I where user_id=auth.uid() and id=$1',k) using row_id;
+  else
+   if not public.valid_progress_data(k,c->'data') or row_id<>(c->'data'->>'id')::uuid then raise exception 'Ongeldige gegevens voor %',k; end if;
+   execute format('insert into public.%I(id,user_id,data) values($1,auth.uid(),$2) on conflict(user_id,id) do update set data=excluded.data',k) using row_id,c->'data';
+  end if;
+ end loop;
+ -- Ook uitgestelde verwijzingen worden gecontroleerd voordat de RPC bevestigt.
+ set constraints all immediate;
+ return public.get_progress();
+end $$;
+revoke all on function public.get_progress(),public.apply_changes(jsonb),public.valid_progress_data(text,jsonb) from public,anon,authenticated;
+grant execute on function public.get_progress(),public.apply_changes(jsonb),public.valid_progress_data(text,jsonb) to authenticated;
+notify pgrst,'reload schema';
 
 -- Laat de Data API de nieuwe functies en tabellen herkennen.
 notify pgrst, 'reload schema';

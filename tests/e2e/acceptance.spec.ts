@@ -101,6 +101,10 @@ test("2 · bankdrukken, extra gewicht, plank, hervatten en vorige prestaties", a
   await login(page);
   await go(page, "Fitness");
   await page.getByRole("button", { name: "+ Training starten" }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Vrije krachttraining starten", exact: true })
+    .click();
   const bench = await addExercise(page, "Bankdrukken");
   await bench.getByLabel("Set 1 gewicht", { exact: true }).fill("60");
   await bench.getByLabel("Set 1 herhalingen", { exact: true }).fill("8");
@@ -176,6 +180,10 @@ test("3 · offline afgevinkte set komt eenmaal in PostgreSQL", async ({
   await login(page);
   await go(page, "Fitness");
   await page.getByRole("button", { name: "+ Training starten" }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Vrije krachttraining starten", exact: true })
+    .click();
   const ex = await addExercise(page, "Bankdrukken");
   await ex.getByLabel("Set 1 gewicht", { exact: true }).fill("22,5");
   await ex.getByLabel("Set 1 herhalingen", { exact: true }).fill("9");
@@ -231,10 +239,12 @@ test("4 · wishlist, pagina 80, eigen leesdatum, jaarfilter en terugdraaien", as
     .click();
   for (const name of ["Aan het lezen", "Wil ik lezen", "Gelezen"])
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "De ontdekking" }),
-  ).toBeVisible();
-  await menu(page.locator(".book"));
+  await page
+    .getByRole("button", { name: "De ontdekking", exact: true })
+    .click();
+  await expect(page.getByLabel("Leesdatum (voor gelezen boeken)")).toHaveValue(
+    "2025-11-02",
+  );
   await page.getByRole("button", { name: "Status terugdraaien" }).click();
   await expect(page.getByText("80 van 240 pagina’s · 33%")).toBeVisible();
 });
@@ -406,6 +416,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
   await login(page);
   await go(page, "Fitness");
   await page.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
   await page
     .getByRole("button", { name: "Workout maken", exact: true })
     .click();
@@ -427,7 +438,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     .getByRole("button", { name: "Workout opslaan", exact: true })
     .click();
   await page
-    .locator(".item")
+    .locator(".open-row")
     .filter({ hasText: "Full-body maandag" })
     .getByRole("button", { name: "Start", exact: true })
     .click();
@@ -482,8 +493,9 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     fullPage: true,
   });
   await page.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
   const routine = page
-    .locator(".item")
+    .locator(".open-row")
     .filter({ hasText: "Full-body maandag" });
   await menu(routine);
   await routine.getByRole("button", { name: "Bewerken", exact: true }).click();
@@ -503,6 +515,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     .click();
   await expect(page.getByText(/5 afgeronde sets/)).toBeVisible();
   await page.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
   await menu(routine);
   await routine.getByRole("button", { name: "Bewerken", exact: true }).click();
   await expect(page.getByLabel("Oefening 1", { exact: true })).toHaveValue(
@@ -516,6 +529,10 @@ test("extra · stopwatch en rusttimer hervatten op basis van werkelijke tijd", a
   await page.clock.install();
   await go(page, "Fitness");
   await page.getByRole("button", { name: "+ Training starten" }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Vrije krachttraining starten", exact: true })
+    .click();
   const plank = await addExercise(page, "Plank");
   await plank.locator(".set-row summary").click();
   await plank.getByRole("button", { name: "Stopwatch", exact: true }).click();

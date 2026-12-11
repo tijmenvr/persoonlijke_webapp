@@ -2,6 +2,10 @@ import FitnessAgenda from "./FitnessAgenda";
 import ExerciseLibrary from "./ExerciseLibrary";
 import Progress from "./Progress";
 import BodyWeight from "./BodyWeight";
+import SportWorkouts from "./SportWorkouts";
+import SportSession from "./SportSession";
+import { Dumbbell, Activity, Flame, ChevronRight } from "lucide-react";
+import { newSportSession, sessionDeletion } from "./sports";
 import { useEffect, useState } from "react";
 import {
   decimal,
@@ -13,6 +17,7 @@ import {
   sorted,
   today,
   typeLabels,
+  sportOf,
 } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
@@ -410,9 +415,17 @@ export default function Fitness({
     [selectedDay, setSelectedDay] = useState(today()),
     [deleting, setDeleting] = useState<Row<"workouts"> | null>(null),
     [updateRoutine, setUpdateRoutine] = useState(false);
+  const [sport, setSport] = useState<"strength" | "cardio" | "hyrox" | null>(
+    null,
+  );
   const active = rows.workouts.find((w) => !w.endedAt),
     workout = rows.workouts.find((w) => w.id === (editWorkout || active?.id));
   const timerKey = `progressie:timer:${userId}`;
+  useEffect(() => {
+    // Keep the opened result selected when finishing clears the active session.
+    if (view === "workouts" && workout && !editWorkout)
+      setEditWorkout(workout.id);
+  }, [view, workout?.id, editWorkout]);
   useEffect(() => {
     const resume = () => {
       setEditWorkout(null);
@@ -424,6 +437,14 @@ export default function Fitness({
   function start(routine?: Row<"routines">, repeat?: Row<"workouts">) {
     if (active) {
       setEditWorkout(null);
+      setView("workouts");
+      return;
+    }
+    if (routine && sportOf(routine) !== "strength") {
+      const w = newSportSession(routine);
+      if (!rows.routines.some((r) => r.id === routine.id)) w.routineId = null;
+      save("workouts", w);
+      setEditWorkout(w.id);
       setView("workouts");
       return;
     }
@@ -467,17 +488,7 @@ export default function Fitness({
   }
   function deleteWorkout(w: Row<"workouts">) {
     const es = rows.workout_exercises.filter((e) => e.workoutId === w.id);
-    batch([
-      ...rows.sets
-        .filter((s) => es.some((e) => e.id === s.workoutExerciseId))
-        .map((s) => ({ kind: "sets" as const, id: s.id, data: null })),
-      ...es.map((e) => ({
-        kind: "workout_exercises" as const,
-        id: e.id,
-        data: null,
-      })),
-      { kind: "workouts", id: w.id, data: null },
-    ]);
+    batch(sessionDeletion(rows, w.id));
     for (const key of Object.keys(localStorage)) {
       if (
         key === `${timerKey}:rest:${w.id}` ||
@@ -575,15 +586,28 @@ export default function Fitness({
         <div>
           <h1>Fitness</h1>
         </div>
-        {!active && (
-          <button className="primary" onClick={() => start()}>
+        {!active && view === "agenda" && (
+          <button
+            className="primary"
+            onClick={() => {
+              setSport(null);
+              setView("routines");
+            }}
+          >
             + Training starten
           </button>
         )}
       </header>
       <div className="segmented fitness-tabs">
         {(["agenda", "routines", "weight"] as const).map((k) => (
-          <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>
+          <button
+            key={k}
+            aria-pressed={view === k}
+            onClick={() => {
+              setView(k);
+              if (k === "routines") setSport(null);
+            }}
+          >
             {
               {
                 agenda: "Agenda",
@@ -626,7 +650,15 @@ export default function Fitness({
         </>
       )}
       {view === "weight" && <BodyWeight />}
-      {view === "workouts" && (
+      {view === "workouts" && workout && sportOf(workout) !== "strength" && (
+        <SportSession
+          key={workout.id}
+          workout={workout}
+          onDelete={() => setDeleting(workout)}
+          onClose={() => setView("agenda")}
+        />
+      )}
+      {view === "workouts" && (!workout || sportOf(workout) === "strength") && (
         <>
           {workout ? (
             <>
@@ -682,10 +714,9 @@ export default function Fitness({
                       Huidige workout verwijderen
                     </button>
                   ) : (
-                    <Delete
-                      label="Training verwijderen"
-                      onClick={() => deleteWorkout(workout)}
-                    />
+                    <button onClick={() => setDeleting(workout)}>
+                      Training verwijderen
+                    </button>
                   )}
                 </Menu>
               </section>
@@ -876,69 +907,121 @@ export default function Fitness({
       )}
       {view === "routines" && (
         <>
-          <div className="row">
-            <h2>Mijn workouts</h2>
-          </div>
-          <section className="panel">
-            {rows.routines.map((r) => (
-              <article className="item" key={r.id}>
-                <div className="grow">
-                  <strong>{r.name}</strong>
-                  <p>
-                    {r.items.length} oefeningen ·{" "}
-                    {r.items.reduce((n, e) => n + e.sets, 0)} sets
-                  </p>
-                </div>
-                <button onClick={() => start(r)}>
-                  {active ? "Hervat huidige workout" : "Start"}
+          {sport === null ? (
+            <div className="choice-grid sport-choices" aria-label="Sporttype">
+              {(
+                [
+                  ["strength", "Kracht", Dumbbell],
+                  ["cardio", "Cardio", Activity],
+                  ["hyrox", "HYROX", Flame],
+                ] as const
+              ).map(([key, label, Icon]) => (
+                <button key={key} onClick={() => setSport(key)}>
+                  <Icon size={25} />
+                  <strong>{label}</strong>
+                  <ChevronRight size={18} />
                 </button>
-                <Menu>
-                  <button onClick={() => openRoutine(r)}>Bewerken</button>
-                  <button
-                    onClick={() =>
-                      save("routines", {
-                        ...r,
-                        id: id(),
-                        name: r.name + " (kopie)",
-                      })
-                    }
-                  >
-                    Dupliceren
+              ))}
+            </div>
+          ) : (
+            <>
+              <button className="add-row" onClick={() => setSport(null)}>
+                ‹ Sporttypen
+              </button>
+              {sport !== "strength" ? (
+                <SportWorkouts sport={sport} onStart={start} />
+              ) : (
+                <>
+                  <div className="row">
+                    <h2>Mijn workouts</h2>
+                  </div>
+                  <section className="panel">
+                    {rows.routines
+                      .filter((r) => sportOf(r) === "strength")
+                      .map((r) => (
+                        <article className="open-row" key={r.id}>
+                          <button className="row-main" onClick={() => start(r)}>
+                            <span className="grow align-left">
+                              <strong>{r.name}</strong>
+                              <p>
+                                {r.items.length} oefeningen ·{" "}
+                                {r.items.reduce((n, e) => n + e.sets, 0)} sets
+                              </p>
+                            </span>
+                            <ChevronRight size={18} />
+                          </button>
+                          <button onClick={() => start(r)}>
+                            {active ? "Hervat huidige workout" : "Start"}
+                          </button>
+                          <Menu>
+                            <button onClick={() => openRoutine(r)}>
+                              Bewerken
+                            </button>
+                            <button
+                              onClick={() =>
+                                save("routines", {
+                                  ...r,
+                                  id: id(),
+                                  name: r.name + " (kopie)",
+                                })
+                              }
+                            >
+                              Dupliceren
+                            </button>
+                            <Delete
+                              onClick={() =>
+                                batch([
+                                  ...rows.workouts
+                                    .filter((w) => w.routineId === r.id)
+                                    .map((w) => ({
+                                      kind: "workouts" as const,
+                                      id: w.id,
+                                      data: { ...w, routineId: null },
+                                    })),
+                                  { kind: "routines", id: r.id, data: null },
+                                ])
+                              }
+                            />
+                          </Menu>
+                        </article>
+                      ))}
+                    {!rows.routines.some((r) => sportOf(r) === "strength") && (
+                      <Empty>Nog geen workouts</Empty>
+                    )}
+                  </section>
+                  <button className="primary full" onClick={() => start()}>
+                    Vrije krachttraining starten
                   </button>
-                  <Delete
-                    onClick={() =>
-                      batch([
-                        ...rows.workouts
-                          .filter((w) => w.routineId === r.id)
-                          .map((w) => ({
-                            kind: "workouts" as const,
-                            id: w.id,
-                            data: { ...w, routineId: null },
-                          })),
-                        { kind: "routines", id: r.id, data: null },
-                      ])
-                    }
-                  />
-                </Menu>
-              </article>
-            ))}
-            {!rows.routines.length && (
-              <Empty>Sla je vaste oefeningen en sets op als workout.</Empty>
-            )}
-          </section>
-          <button className="secondary full" onClick={() => openRoutine(null)}>
-            Workout maken
-          </button>
+                  <button
+                    className="secondary full"
+                    onClick={() => openRoutine(null)}
+                  >
+                    Workout maken
+                  </button>
+                </>
+              )}
+            </>
+          )}
         </>
       )}
       {deleting && (
         <Modal
-          title="Huidige workout verwijderen"
+          title={
+            deleting.endedAt
+              ? "Training verwijderen"
+              : "Huidige workout verwijderen"
+          }
           onClose={() => setDeleting(null)}
         >
-          <p>Deze lopende training en de ingevulde sets verwijderen?</p>
+          <p>
+            {deleting.endedAt
+              ? `${deleting.name} · ${nlDate(deleting.startedAt)} verwijderen?`
+              : "Deze lopende training en de ingevulde sets verwijderen?"}
+          </p>
           <div className="row wrap">
-            <button onClick={() => setDeleting(null)}>Verder trainen</button>
+            <button onClick={() => setDeleting(null)}>
+              {deleting.endedAt ? "Annuleren" : "Verder trainen"}
+            </button>
             <button className="primary" onClick={() => deleteWorkout(deleting)}>
               Verwijderen
             </button>
