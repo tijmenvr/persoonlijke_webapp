@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolveEnvironment } from "../scripts/build-environment";
 describe("Netlify-omgevingen", () => {
+  it("levert Netlify-configuratie zonder ongeldige UTF-8-BOM", () => {
+    expect(readFileSync("netlify.toml", "utf8").startsWith("[build]")).toBe(true);
+  });
   const production = {
     VITE_SUPABASE_URL: "https://prod.supabase.co",
     VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_prod",
