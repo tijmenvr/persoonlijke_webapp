@@ -310,3 +310,50 @@ test("87,5 kg, bijwerken op dezelfde dag, grafiek, export en verwijderen", async
     .click();
   await expect(page.locator(".latest-weight")).toHaveText("Nog geen meting");
 });
+
+test("ontbrekende Supabase-functie bewaart lokale wijzigingen en synchroniseert na herstel", async ({
+  page,
+}) => {
+  await login(page);
+  await page.route("**/rest/v1/rpc/apply_changes", (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({
+        code: "PGRST202",
+        message:
+          "Could not find the function public.apply_changes(changes) in the schema cache",
+      }),
+    }),
+  );
+  await page.getByLabel("Taken toevoegen", { exact: true }).click();
+  await page.getByLabel("Nieuwe taak").fill("Bewaren bij ontbrekende RPC");
+  await page.getByLabel("Nieuwe taak").press("Enter");
+  await expect(page.getByRole("alert")).toContainText("supabase/setup.sql");
+  await expect(page.getByRole("alert")).toContainText(
+    "lokale wijzigingen blijven bewaard",
+  );
+  const pending = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) =>
+      k.startsWith("progressie:v1:"),
+    )!;
+    return JSON.parse(localStorage.getItem(key)!).pending;
+  });
+  expect(pending).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("supabase/setup.sql");
+  await expect(page.locator(".task-item")).toContainText(
+    "Bewaren bij ontbrekende RPC",
+  );
+  await page.unroute("**/rest/v1/rpc/apply_changes");
+  await page
+    .getByRole("button", { name: "Synchroniseer", exact: true })
+    .click();
+  await synced(page);
+  await page.reload();
+  await synced(page);
+  await expect(page.locator(".task-item")).toHaveCount(1);
+  await expect(page.locator(".task-item")).toContainText(
+    "Bewaren bij ontbrekende RPC",
+  );
+});

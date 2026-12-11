@@ -83,3 +83,15 @@ Repository: https://github.com/tijmenvr/persoonlijke_webapp. Gebruik de bestaand
 De bestaande Netlify-afspraken blijven gelden: productiebranch `main`, build `npm run build`, uitvoermap `dist`, SPA-rewrite via `netlify.toml`. Deploy Previews moeten een **afzonderlijk Supabase-testproject** gebruiken met `PREVIEW_SUPABASE_URL` en `PREVIEW_SUPABASE_PUBLISHABLE_KEY`. Een ontbrekend of met productie identiek previewproject blokkeert de build; er is geen terugval op productie. `VITE_APP_URL` wordt op Netlify afgeleid van `URL`/`DEPLOY_PRIME_URL`. Productie gebruikt `VITE_SUPABASE_URL` en `VITE_SUPABASE_PUBLISHABLE_KEY` van het hierboven genoemde persoonlijke project.
 
 Een previewlink is beschikbaar zodra Netlify voor de repository is gekoppeld en Deploy Previews met testinstellingen zijn geconfigureerd. Eerst migraties na eigenaarakkoord, daarna de nieuwe frontend; verwijder oude kolommen pas in een latere migratie.
+
+## Fout: functie of tabel ontbreekt in de schema-cache
+
+Bij `PGRST202` of `PGRST205` zijn de benodigde functies/tabellen nog niet beschikbaar via de Data API. Controleer het juiste project. Voor een **leeg project** kun je nu één bestand volledig uitvoeren in de SQL Editor: `supabase/setup.sql`. Dit bundelt beide migraties in één transactie en ververst daarna de API-cache. Het weigert herinstallatie als de basistabellen al bestaan, zodat bestaande gegevens niet worden overschreven. Opnieuw genereren: `node scripts/prepare-supabase.mjs`.
+
+Zijn de tabellen al aangemaakt? Probeer eerst:
+
+```sql
+NOTIFY pgrst, 'reload schema';
+```
+
+Als alleen de uitbreiding ontbreekt, voer uitsluitend `202612110001_tasks_fitness_weight.sql` uit, gevolgd door bovenstaande cacheverversing. Klik daarna in de app op **Synchroniseer**. De lokale wachtrij blijft bij deze fout behouden; je hoeft gegevens niet opnieuw in te voeren of uit te loggen.

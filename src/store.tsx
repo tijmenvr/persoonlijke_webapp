@@ -1,3 +1,4 @@
+import { syncErrorMessage } from "./syncErrors";
 import { missingCatalog } from "./library";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -125,9 +126,7 @@ export function DataProvider({
     } catch (e) {
       if (alive.current) {
         setStatus("Lokaal bewaard · synchronisatie mislukt");
-        setError(
-          `Opslaan/ophalen mislukt: ${(e as Error).message}. Probeer opnieuw via ‘Synchroniseer’.`,
-        );
+        setError(syncErrorMessage(e));
       }
     } finally {
       busy.current = false;

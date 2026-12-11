@@ -32,3 +32,11 @@ Deze tests bewijzen geen werking van echte Supabase Auth, e-mail, een fysieke te
 De gebruiker vult de publishable key in `.env.local` zelf in en voert de SQL zelf uit. Bij een leeg project: eerst `supabase/migrations/202612100001_initial.sql`, daarna `supabase/migrations/202612110001_tasks_fitness_weight.sql`. Als de eerste al is toegepast, uitsluitend de tweede. Eerst valideren op een apart Supabase-testproject. Er is geen echte projectmigratie uitgevoerd.
 
 Er is geen Netlify-preview beschikbaar in de bestaande projectconfiguratie. Netlify en het afzonderlijke preview-testproject moeten nog worden ingesteld volgens README. Productiemigratie, merge en publicatie blijven onder apart eigenaarakkoord vallen.
+
+## Aanvullende controle: ontbrekende Supabase-functies
+
+Op 11 december 2026 retourneerden de publiek geauthenticeerde Data API-controles op het ingestelde project `PGRST205` voor `goals` en `body_weights`, en `PGRST202` voor `get_progress`. Er zijn geen echte gegevens opgehaald of aangepast. De projectinrichting is daardoor nog niet via de API beschikbaar; ontbrekende migraties en een verouderde cache moeten in de SQL Editor worden opgelost.
+
+`supabase/setup.sql` bundelt de bestaande migraties voor een leeg project, met één transactie, een herinstallatiebeveiliging en een schema-cacheverversing. Het bestand is lokaal getest; uitvoering op Supabase blijft bij de eigenaar. De app toont bij `PGRST202`/`PGRST205` concrete instructies en bewaart de wachtrij.
+
+Aanvullend: 28 unit-/SQL-tests en de build slagen. De herstelroute wordt afzonderlijk op desktop en 360 px getest: schrijven met ontbrekende RPC, herladen met dezelfde lokale taak/wachtrij, vervolgens exact één keer synchroniseren na API-herstel.
