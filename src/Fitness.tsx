@@ -1,3 +1,6 @@
+import ExerciseLibrary from "./ExerciseLibrary";
+import Progress from "./Progress";
+import BodyWeight from "./BodyWeight";
 import { useEffect, useState } from "react";
 import { usePreference } from "./preferences";
 import {
@@ -353,18 +356,43 @@ function SetRow({
     </div>
   );
 }
+function SessionTimer({ workout }: { workout: Row<"workouts"> }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (workout.endedAt) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [workout.id, workout.endedAt]);
+  const seconds = Math.max(
+    0,
+    Math.floor(
+      ((workout.endedAt ? Date.parse(workout.endedAt) : now) -
+        Date.parse(workout.startedAt)) /
+        1000,
+    ),
+  );
+  return (
+    <div className="session-timer">
+      <span>Sessieduur</span>
+      <output aria-label="Sessieduur">
+        {String(Math.floor(seconds / 3600)).padStart(2, "0")}:
+        {String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:
+        {String(seconds % 60).padStart(2, "0")}
+      </output>
+      {workout.endedAt && <small>Afgerond</small>}
+    </div>
+  );
+}
 export default function Fitness() {
   const { rows, save, batch, remove, userId } = useStore();
-  const [view, setView] = usePreference<"workouts" | "routines" | "history">(
-      "fitness-view",
-      "workouts",
-    ),
+  const [view, setView] = usePreference<
+      "workouts" | "routines" | "history" | "progress" | "weight"
+    >("fitness-view", "workouts"),
     [editWorkout, setEditWorkout] = useState<string | null>(null),
     [picker, setPicker] = useState<{
       workoutId: string;
       swapId?: string;
     } | null>(null),
-    [search, setSearch] = useState(""),
     [exerciseEdit, setExerciseEdit] = useState<
       Row<"exercises"> | null | undefined
     >(),
@@ -425,6 +453,7 @@ export default function Fitness() {
       }
     });
     batch(changes);
+    setUpdateRoutine(false);
     setEditWorkout(null);
     setView("workouts");
   }
@@ -568,23 +597,30 @@ export default function Fitness() {
           </button>
         )}
       </header>
-      <div className="segmented">
-        {(["workouts", "routines", "history"] as const).map((k) => (
+      <div className="segmented fitness-tabs">
+        {(
+          ["workouts", "routines", "history", "progress", "weight"] as const
+        ).map((k) => (
           <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>
             {
               {
                 workouts: "Trainingen",
-                routines: "Routines",
+                routines: "Workouts",
+                progress: "Progressie",
+                weight: "Gewicht",
                 history: "Geschiedenis",
               }[k]
             }
           </button>
         ))}
       </div>
+      {view === "progress" && <Progress />}
+      {view === "weight" && <BodyWeight />}
       {view === "workouts" && (
         <>
           {workout ? (
             <>
+              <SessionTimer workout={workout} />
               <section className="workout-title">
                 <div>
                   <input
@@ -616,7 +652,7 @@ export default function Fitness() {
                       setRoutineEdit(null);
                     }}
                   >
-                    Als routine opslaan
+                    Als workout opslaan
                   </button>
                   <Delete
                     label="Training verwijderen"
@@ -654,7 +690,6 @@ export default function Fitness() {
                         <button
                           onClick={() => {
                             setPicker({ workoutId: workout.id, swapId: e.id });
-                            setSearch("");
                           }}
                         >
                           Oefening omwisselen
@@ -711,7 +746,6 @@ export default function Fitness() {
                 className="secondary full"
                 onClick={() => {
                   setPicker({ workoutId: workout.id });
-                  setSearch("");
                 }}
               >
                 + Oefening toevoegen
@@ -799,7 +833,7 @@ export default function Fitness() {
             </>
           ) : (
             <section className="panel">
-              <Empty>Begin met een vrije training of kies een routine.</Empty>
+              <Empty>Begin met een vrije training of kies een workout.</Empty>
             </section>
           )}
           <h2 className="section-heading">Eerdere trainingen</h2>
@@ -851,7 +885,7 @@ export default function Fitness() {
                         setRoutineEdit(null);
                       }}
                     >
-                      Als routine opslaan
+                      Als workout opslaan
                     </button>
                     <Delete onClick={() => deleteWorkout(w)} />
                   </Menu>
@@ -866,9 +900,9 @@ export default function Fitness() {
       {view === "routines" && (
         <>
           <div className="row">
-            <h2>Mijn routines</h2>
+            <h2>Mijn workouts</h2>
             <button className="secondary" onClick={() => openRoutine(null)}>
-              + Routine maken
+              + Workout maken
             </button>
           </div>
           <section className="panel">
@@ -882,10 +916,21 @@ export default function Fitness() {
                   </p>
                 </div>
                 <button disabled={!!active} onClick={() => start(r)}>
-                  Start
+                  Start workout
                 </button>
                 <Menu>
                   <button onClick={() => openRoutine(r)}>Bewerken</button>
+                  <button
+                    onClick={() =>
+                      save("routines", {
+                        ...r,
+                        id: id(),
+                        name: r.name + " (kopie)",
+                      })
+                    }
+                  >
+                    Dupliceren
+                  </button>
                   <Delete
                     onClick={() =>
                       batch([
@@ -904,7 +949,7 @@ export default function Fitness() {
               </article>
             ))}
             {!rows.routines.length && (
-              <Empty>Sla je vaste oefeningen en sets op als routine.</Empty>
+              <Empty>Sla je vaste oefeningen en sets op als workout.</Empty>
             )}
           </section>
         </>
@@ -1061,30 +1106,7 @@ export default function Fitness() {
           title={picker.swapId ? "Oefening omwisselen" : "Oefening toevoegen"}
           onClose={() => setPicker(null)}
         >
-          <Field label="Zoek een oefening">
-            <input
-              autoFocus
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Bijvoorbeeld bankdrukken"
-            />
-          </Field>
-          <div className="exercise-library">
-            {rows.exercises
-              .filter((e) =>
-                e.name.toLowerCase().includes(search.toLowerCase()),
-              )
-              .map((e) => (
-                <button
-                  key={e.id}
-                  className="library-item"
-                  onClick={() => addExercise(e)}
-                >
-                  <strong>{e.name}</strong>
-                  <small>{typeLabels[e.type]}</small>
-                </button>
-              ))}
-          </div>
+          <ExerciseLibrary onChoose={addExercise} />
           <button className="secondary" onClick={() => setExerciseEdit(null)}>
             + Eigen oefening maken
           </button>
@@ -1167,7 +1189,7 @@ export default function Fitness() {
       )}
       {routineEdit !== undefined && (
         <Modal
-          title={routineEdit ? "Routine bewerken" : "Routine maken"}
+          title={routineEdit ? "Workout bewerken" : "Workout maken"}
           onClose={() => setRoutineEdit(undefined)}
         >
           <Form
@@ -1180,7 +1202,7 @@ export default function Fitness() {
               setRoutineEdit(undefined);
             }}
           >
-            <Field label="Routinenaam">
+            <Field label="Workoutnaam">
               <input
                 name="name"
                 required
@@ -1201,11 +1223,13 @@ export default function Fitness() {
                     )
                   }
                 >
-                  {rows.exercises.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name}
-                    </option>
-                  ))}
+                  {rows.exercises
+                    .filter((e) => e.id === item.exerciseId)
+                    .map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                      </option>
+                    ))}
                 </select>
                 <label>
                   Sets
@@ -1258,19 +1282,15 @@ export default function Fitness() {
                 </Menu>
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() => {
-                if (rows.exercises[0])
-                  setRoutineItems([
-                    ...routineItems,
-                    { exerciseId: rows.exercises[0].id, sets: 3 },
-                  ]);
-              }}
-            >
-              + Oefening
-            </button>
-            <button className="primary">Routine opslaan</button>
+            <ExerciseLibrary
+              onChoose={(ex) =>
+                setRoutineItems([
+                  ...routineItems,
+                  { exerciseId: ex.id, sets: 3 },
+                ])
+              }
+            />
+            <button className="primary">Workout opslaan</button>
           </Form>
         </Modal>
       )}

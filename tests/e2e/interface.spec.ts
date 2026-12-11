@@ -206,7 +206,7 @@ test("donker thema · login, foutmelding, lege lijst, instellingen en toetsenbor
   await login(page);
   const nav = page
     .getByRole("navigation")
-    .getByRole("button", { name: "Doelen", exact: true });
+    .getByRole("button", { name: "Taken", exact: true });
   await page.keyboard.press("Tab");
   await nav.focus();
   expect(await nav.evaluate((e) => e.matches(":focus-visible"))).toBe(true);
@@ -236,8 +236,9 @@ test("donker thema · login, foutmelding, lege lijst, instellingen en toetsenbor
   await page.screenshot({ path: info.outputPath("instellingen.png") });
   await page.getByLabel("Sluiten", { exact: true }).click();
   await go(page, "Boeken");
-  await page.getByRole("button", { name: /^Gelezen/ }).click();
-  await expect(page.getByText("Deze leeslijst is nog leeg.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Gelezen", exact: true }).locator(".book"),
+  ).toHaveCount(0);
   await noOverflow(page);
 });
 test("donker thema · vijf settypen, vorige prestatie, volgende set, invoer en offline", async ({
@@ -284,13 +285,12 @@ test("donker thema · doel afvinken, lange titel en pagina bijwerken met toetsen
   page,
 }, info) => {
   await login(page);
-  const goal = page.locator(".goal-item").filter({ hasText: longGoal });
+  const goal = page.locator(".task-item").filter({ hasText: longGoal });
   await expect(goal.getByText(longGoal, { exact: true })).toBeVisible();
   await goal
     .getByRole("button", { name: `${longGoal} afvinken`, exact: true })
     .click();
-  await page.locator(".completed > summary").click();
-  await expect(goal).toContainText("Afgerond");
+  await expect(goal).toHaveClass(/task-done/);
   await noOverflow(page);
   await go(page, "Boeken");
   const input = page.getByLabel(

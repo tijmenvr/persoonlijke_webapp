@@ -1,20 +1,17 @@
+import { missingCatalog } from "./library";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { ZodError } from "zod";
 import type { Session } from "@supabase/supabase-js";
-import {
-  builtinExercises,
-  emptyRows,
-  id,
-  kinds,
-  schemas,
-  validateRelations,
-} from "./domain";
+import { emptyRows, id, kinds, schemas, validateRelations } from "./domain";
 import type { Kind, Row, Rows } from "./domain";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const supabase = url && key ? createClient(url, key) : null;
+export const supabase =
+  url && key && key !== "VUL_HIER_JE_PUBLISHABLE_KEY_IN"
+    ? createClient(url, key)
+    : null;
 export type Change = {
   opId: string;
   kind: Kind;
@@ -27,8 +24,10 @@ export function overlay(rows: Rows, pending: Change[]): Rows {
   for (const p of pending) {
     const list = next[p.kind] as { id: string }[];
     const i = list.findIndex((r) => r.id === p.id);
-    if (i >= 0) list.splice(i, 1);
-    if (p.data) list.push(p.data as { id: string });
+    if (i >= 0) {
+      if (p.data) list[i] = p.data as { id: string };
+      else list.splice(i, 1);
+    } else if (p.data) list.push(p.data as { id: string });
   }
   return next;
 }
@@ -62,8 +61,14 @@ export function DataProvider({
   const cacheKey = `progressie:v1:${url || "demo"}:${userId}`;
   const read = (): Cache => {
     try {
-      const c = JSON.parse(localStorage.getItem(cacheKey) || "null");
-      if (c) return c;
+      const c = JSON.parse(
+        localStorage.getItem(cacheKey) ||
+          (demo
+            ? localStorage.getItem("progressie:v1:demo:local-demo")
+            : null) ||
+          "null",
+      );
+      if (c) return { ...c, rows: { ...emptyRows(), ...c.rows } };
     } catch {}
     const rows = emptyRows();
     return { rows, pending: [] };
@@ -83,7 +88,7 @@ export function DataProvider({
   async function sync() {
     if (busy.current || !alive.current) return;
     if (demo) {
-      setStatus("Proefmodus · alleen dit apparaat");
+      setStatus("Lokaal bewaard");
       return;
     }
     if (!navigator.onLine) {
@@ -100,7 +105,7 @@ export function DataProvider({
         : await supabase!.rpc("get_progress");
       if (result.error) throw result.error;
       if (!alive.current) return;
-      const remote = result.data as Rows;
+      const remote = { ...emptyRows(), ...result.data } as Rows;
       const sent = new Set(pending.map((p) => p.opId));
       const remaining = current.current.pending.filter(
         (p) => !sent.has(p.opId),
@@ -109,9 +114,9 @@ export function DataProvider({
       succeeded = true;
       setStatus(remaining.length ? "Lokaal bewaard" : "Gesynchroniseerd");
       setError("");
-      if (!remote.exercises.length && !remaining.length)
+      if (!remaining.length && missingCatalog(remote.exercises).length)
         batch(
-          builtinExercises.map((e) => ({
+          missingCatalog(current.current.rows.exercises).map((e) => ({
             kind: "exercises",
             id: e.id,
             data: e,
@@ -144,9 +149,10 @@ export function DataProvider({
         rows: next,
         pending: demo ? [] : [...current.current.pending, ...ops],
       });
-      setStatus(demo ? "Proefmodus · alleen dit apparaat" : "Lokaal bewaard");
+      setStatus("Lokaal bewaard");
       if (!demo) queueMicrotask(() => void sync());
     } catch (e) {
+      setStatus("Opslaan mislukt");
       setError(
         e instanceof ZodError
           ? "Controleer de ingevoerde waarden. " +
@@ -195,9 +201,13 @@ export function DataProvider({
   }
   useEffect(() => {
     alive.current = true;
-    if (demo && !current.current.rows.exercises.length)
+    if (demo && missingCatalog(current.current.rows.exercises).length)
       batch(
-        builtinExercises.map((e) => ({ kind: "exercises", id: e.id, data: e })),
+        missingCatalog(current.current.rows.exercises).map((e) => ({
+          kind: "exercises",
+          id: e.id,
+          data: e,
+        })),
       );
     void sync();
     const interval = setInterval(() => void sync(), 12000);

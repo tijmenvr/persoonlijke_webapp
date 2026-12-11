@@ -61,34 +61,38 @@ test.beforeEach(async ({ request, page }) => {
     if (message.type() === "error") console.error(message.text());
   });
 });
-test("1 · toekomstig weekdoel, herladen, voltooien en corrigeren", async ({
+test("1 · taken blijven op dezelfde plek na afvinken en herladen, heropenen en verwijderen", async ({
   page,
 }) => {
   await login(page);
-  await page.getByRole("button", { name: "Volgende periode" }).click();
-  await page.getByRole("button", { name: "+ Doel toevoegen" }).click();
-  await page.getByLabel("Titel", { exact: true }).fill("3 keer trainen");
-  await page.getByLabel("Streefwaarde").fill("3");
-  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
-  await page.getByLabel("3 keer trainen één meer").click();
-  await page.getByLabel("3 keer trainen één meer").click();
-  await expect(page.getByText("2 van 3", { exact: true })).toBeVisible();
+  await page.goto("/doelen");
+  await expect(page).toHaveURL(/\/taken$/);
+  for (const title of ["Eerste taak", "Tweede taak"]) {
+    await page.getByLabel("Taken toevoegen", { exact: true }).click();
+    await page.getByLabel("Nieuwe taak").fill(title);
+    await page.getByLabel("Nieuwe taak").press("Enter");
+  }
+  await page.getByLabel("Eerste taak afvinken").click();
+  await expect(page.locator(".task-item").first()).toHaveClass(/task-done/);
   await synced(page);
   await page.reload();
-  await expect(page.getByText("2 van 3", { exact: true })).toBeVisible();
-  await page.getByLabel("3 keer trainen één meer").click();
-  await expect(page.locator(".completed > summary")).toContainText("1");
-  await page.locator(".completed > summary").click();
-  await page.getByLabel("3 keer trainen één minder").click();
-  await expect(page.getByText("2 van 3", { exact: true })).toBeVisible();
-  await expect(page.locator(".completed > summary")).toContainText("0");
-  for (const name of ["Dag", "Maand", "Jaar", "Week"]) {
-    await page.getByRole("button", { name, exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: "Vorige periode" }),
-    ).toBeVisible();
-  }
+  await expect(page.locator(".task-item").first()).toContainText("Eerste taak");
+  await expect(page.locator(".task-item").first()).toHaveClass(/task-done/);
+  await page.getByLabel("Eerste taak heropenen").click();
+  await expect(page.locator(".task-item").first()).not.toHaveClass(/task-done/);
+  await page.getByLabel("Eerste taak afvinken").click();
+  await page.getByLabel("Taak verwijderen", { exact: true }).click();
+  await expect(page.locator(".task-item")).toHaveCount(1);
+  await page.getByRole("button", { name: "Ongedaan maken" }).click();
+  await expect(page.locator(".task-item").first()).toContainText("Eerste taak");
+  await page.getByRole("button", { name: "Tweede taak", exact: true }).click();
+  await page.getByLabel("Groep").selectOption("long");
+  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Langetermijntaken", exact: true }),
+  ).toContainText("Tweede taak");
 });
+
 test("2 · bankdrukken, extra gewicht, plank, hervatten en vorige prestaties", async ({
   page,
 }) => {
@@ -201,15 +205,11 @@ test("4 · wishlist, pagina 80, eigen leesdatum, jaarfilter en terugdraaien", as
 }) => {
   await login(page);
   await go(page, "Boeken");
-  await page
-    .getByRole("button", { name: "Wil ik lezen", exact: false })
-    .click();
-  await page.getByRole("button", { name: "+ Boek toevoegen" }).click();
+  await page.getByLabel("Wil ik lezen boek toevoegen").click();
   await page.getByLabel("Titel", { exact: true }).fill("De ontdekking");
   await page.getByLabel("Totaal pagina’s").fill("240");
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
   await page.getByRole("button", { name: "Start met lezen" }).click();
-  await page.getByRole("button", { name: /^Aan het lezen/ }).click();
   await page.getByLabel("Huidige pagina De ontdekking").fill("80");
   await page
     .getByRole("button", { name: "Pagina bijwerken", exact: true })
@@ -223,13 +223,13 @@ test("4 · wishlist, pagina 80, eigen leesdatum, jaarfilter en terugdraaien", as
     .getByRole("dialog")
     .getByRole("button", { name: "Markeer als gelezen", exact: true })
     .click();
-  await page.getByLabel("Leesjaar").selectOption("2025");
+  for (const name of ["Aan het lezen", "Wil ik lezen", "Gelezen"])
+    await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "De ontdekking" }),
   ).toBeVisible();
   await menu(page.locator(".book"));
   await page.getByRole("button", { name: "Status terugdraaien" }).click();
-  await page.getByRole("button", { name: /^Aan het lezen/ }).click();
   await expect(page.getByText("80 van 240 pagina’s · 33%")).toBeVisible();
 });
 test("5 · vak, deadline, onafhankelijke taken, notitie, archiveren en terugzetten", async ({
@@ -286,9 +286,9 @@ test("6 · onafhankelijke browsersessie, tweede account en uitloggen", async ({
   browser,
 }) => {
   await login(page);
-  await page.getByRole("button", { name: "+ Doel toevoegen" }).click();
-  await page.getByLabel("Titel", { exact: true }).fill("Privédoel Anna");
-  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await page.getByLabel("Taken toevoegen", { exact: true }).click();
+  await page.getByLabel("Nieuwe taak").fill("Privédoel Anna");
+  await page.getByLabel("Nieuwe taak").press("Enter");
   await synced(page);
   const second = await browser.newContext();
   const other = await second.newPage();
@@ -306,7 +306,7 @@ test("6 · onafhankelijke browsersessie, tweede account en uitloggen", async ({
     0,
   );
   await expect(
-    other.getByText("Hier werk ik aan", { exact: true }),
+    other.getByRole("heading", { name: "Langetermijntaken", exact: true }),
   ).toBeVisible();
   await second.close();
 });
@@ -350,7 +350,6 @@ test("7 · identieke back-up tweemaal en ongeldig bestand laat data intact", asy
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await go(page, "Boeken");
-  await page.getByRole("button", { name: /^Wil ik lezen/ }).click();
   await expect(
     page.getByRole("heading", { name: "Back-up boek", exact: true }),
   ).toHaveCount(1);
@@ -383,7 +382,9 @@ test("8 · vier directe routes, herladen, toetsenbord en schermbreedte", async (
       ),
     ).toBe(true);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      section[0].toUpperCase() + section.slice(1),
+      section === "doelen"
+        ? "Taken"
+        : section[0].toUpperCase() + section.slice(1),
     );
   }
   await page.keyboard.press("Tab");
@@ -396,29 +397,31 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
 }) => {
   await login(page);
   await go(page, "Fitness");
-  await page.getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("button", { name: "Workouts", exact: true }).click();
   await page
-    .getByRole("button", { name: "+ Routine maken", exact: true })
+    .getByRole("button", { name: "+ Workout maken", exact: true })
     .click();
-  await page.getByLabel("Routinenaam").fill("Full-body maandag");
+  await page.getByLabel("Workoutnaam").fill("Full-body maandag");
   const names = ["Bankdrukken", "Push-ups", "Pull-ups", "Plank", "Farmer hold"];
   for (let i = 0; i < names.length; i++) {
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "+ Oefening", exact: true })
-      .click();
+      .getByLabel("Zoek een oefening")
+      .fill(names[i]);
     await page
-      .getByLabel(`Oefening ${i + 1}`, { exact: true })
-      .selectOption(builtinExercises.find((e) => e.name === names[i])!.id);
+      .getByRole("dialog")
+      .getByRole("button")
+      .filter({ has: page.getByText(names[i], { exact: true }) })
+      .click();
     await page.getByLabel(`Geplande sets oefening ${i + 1}`).fill("1");
   }
   await page
-    .getByRole("button", { name: "Routine opslaan", exact: true })
+    .getByRole("button", { name: "Workout opslaan", exact: true })
     .click();
   await page
     .locator(".item")
     .filter({ hasText: "Full-body maandag" })
-    .getByRole("button", { name: "Start", exact: true })
+    .getByRole("button", { name: "Start workout", exact: true })
     .click();
   await expect(page.locator(".exercise")).toHaveCount(5);
   const bench = page.locator(".exercise").filter({
@@ -470,7 +473,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     path: test.info().outputPath("vijf-typen.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("button", { name: "Workouts", exact: true }).click();
   const routine = page
     .locator(".item")
     .filter({ hasText: "Full-body maandag" });
@@ -487,7 +490,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     .getByRole("button", { name: "Training afronden", exact: true })
     .click();
   await expect(page.getByText(/5 afgeronde sets/)).toBeVisible();
-  await page.getByRole("button", { name: "Routines", exact: true }).click();
+  await page.getByRole("button", { name: "Workouts", exact: true }).click();
   await menu(routine);
   await routine.getByRole("button", { name: "Bewerken", exact: true }).click();
   await expect(page.getByLabel("Oefening 1", { exact: true })).toHaveValue(

@@ -1274,3 +1274,166 @@ dialog form > .primary {
     scroll-behavior: auto !important;
   }
 }
+/* Doorlopende lijsten met kleine iconen en ruime tikvlakken. */
+.task-group {
+  margin: 0 0 28px;
+}
+.group-head {
+  justify-content: space-between;
+  margin-block: 12px;
+}
+.group-head h2 {
+  font-size: 1.1rem;
+}
+.task-item {
+  min-height: 64px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.task-title {
+  font-weight: 400;
+  color: var(--text);
+  padding-inline: 0;
+}
+.task-title small {
+  display: block;
+  text-decoration: none;
+}
+.task-done .task-title {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.task-item .check {
+  border: 0;
+  background: transparent;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.task-item .check::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+}
+.task-item .check.checked {
+  background: transparent;
+}
+.task-item .check.checked::before {
+  background: var(--line);
+  z-index: -1;
+}
+.task-item .icon {
+  font-size: 22px;
+}
+.book-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.book-groups .book {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.book-groups h2 {
+  font-size: 1rem;
+}
+.book-groups .book h2 {
+  font-size: 1rem;
+}
+.book-group {
+  min-width: 0;
+}
+.book-group small {
+  font-weight: 400;
+}
+.library-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.exercise-library {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.session-timer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.session-timer output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.progress-group {
+  border-bottom: 1px solid var(--line);
+}
+.progress-heading {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 16px 0;
+}
+.progress-heading small {
+  display: block;
+  padding-top: 5px;
+}
+.comparison {
+  padding-block: 16px;
+  overflow-wrap: anywhere;
+}
+.latest-weight {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+.weight-chart {
+  width: 100%;
+  color: var(--text);
+}
+.weight-chart text {
+  fill: var(--text);
+  font-size: 16px;
+}
+.fitness-tabs {
+  flex-wrap: wrap;
+}
+@media (max-width: 1000px) {
+  .book-groups {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .fitness-tabs button {
+    flex: 1 1 29%;
+  }
+  .task-group .inline-form {
+    flex-wrap: wrap;
+  }
+  .task-group .inline-form input {
+    width: 100%;
+  }
+}
+.task-title {
+  text-decoration: none;
+}
+.task-item .check.checked::before {
+  background: transparent;
+  z-index: auto;
+}
+.exercise {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 16px 0;
+}

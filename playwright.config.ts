@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+﻿import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 45000,
   retries: 0,
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: "http://127.0.0.1:5184",
     channel: process.env.PLAYWRIGHT_CHANNEL || "chrome",
     trace: "retain-on-failure",
   },
@@ -29,13 +29,13 @@ export default defineConfig({
       timeout: 30000,
     },
     {
-      command: "npm run dev -- --port 5173 --strictPort",
-      url: "http://127.0.0.1:5173",
+      command: "npm run dev -- --port 5184 --strictPort",
+      url: "http://127.0.0.1:5184",
       reuseExistingServer: false,
       env: {
         VITE_SUPABASE_URL: "http://127.0.0.1:54329",
         VITE_SUPABASE_PUBLISHABLE_KEY: "local-test-key",
-        VITE_APP_URL: "http://127.0.0.1:5173",
+        VITE_APP_URL: "http://127.0.0.1:5184",
       },
       timeout: 30000,
     },

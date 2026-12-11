@@ -1,59 +1,62 @@
-# Mijn progressie
+﻿# Mijn progressie
 
-Nederlandstalige persoonlijke tracker met Doelen, Fitness, Boeken en School. React, TypeScript, Vite en Supabase. De werknaam staat centraal in `src/config.ts` (`APP_NAME`). Alle kalenderdagen gebruiken Europe/Amsterdam; weken beginnen op maandag.
+Nederlandstalige persoonlijke tracker met Taken, Fitness, Boeken en School. React, TypeScript, Vite en Supabase. Kalenderdagen gebruiken Europe/Amsterdam. De vijf themakleuren staan centraal in `src/styles.css`; DM Sans voor inhoud, Manrope voor koppen.
 
-De interface heeft één vast donker logboekthema. De vijf kleuren staan uitsluitend in `src/styles.css`. Invoer, timers en tellers gebruiken gelijkbrede cijfers; gewone lijsten staan direct op de achtergrond. Bekijk de [mobiele training](docs/screenshots/training-360.png) en [School op desktop](docs/screenshots/school-desktop.png). Deze screenshots bevatten uitsluitend tijdelijke testgegevens.
+## Lokaal starten en Supabase koppelen
 
-## Lokaal starten
+Node.js 22.18+ en npm. Werk in deze map **Personal tracker**.
 
-Vereist: Node.js 22.18+ en npm. Open deze map, niet een ander project.
+1. Open `.env.local` in VS Code. Dit bestand is aangemaakt en wordt door Git genegeerd. De publieke project-URL staat al goed:
 
-```powershell
-npm ci
-npm run dev
-```
+   ```dotenv
+   VITE_SUPABASE_URL=https://euvhgdeagojnwoyhtbts.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=VUL_HIER_JE_PUBLISHABLE_KEY_IN
+   ```
 
-Open http://localhost:5173. Zonder configuratie verschijnt een uitleg en een knop **Bekijk lokale proefmodus**. Proefgegevens staan alleen in deze browser en zijn geen echte accountgegevens. De app werkt voor normale accountgegevens met onderstaande Supabase-instellingen. Gebruik op een telefoon voor offline invoer een HTTPS-preview; de lokale ontwikkelserver is voor de laptop.
+2. Vervang uitsluitend `VUL_HIER_JE_PUBLISHABLE_KEY_IN` door de **publishable key** van project `euvhgdeagojnwoyhtbts` (Supabase-dashboard → Settings → API Keys). Geen databasewachtwoord, secret key of service-role key. `.env.example` bevat uitsluitend voorbeeldwaarden.
+3. Stop de ontwikkelserver met **Ctrl+C** in de terminal en start opnieuw:
 
-## Supabase: eigen projecten voor deze app
+   ```powershell
+   npm run dev
+   ```
 
-Gebruik twee nieuwe, afzonderlijke projecten: `progressie-productie` en `progressie-test`. Gebruik geen WaterScope-database. De SQL bevat elf persoonlijke tabellen, RLS voor alle tabellen, samengestelde foreign keys met `user_id`, invoercontroles en transactionele RPC's. `sync_receipts` voorkomt opnieuw uitvoeren van dezelfde wijziging na een verbroken verbinding.
+   Open de lokale URL die Vite toont (normaal http://localhost:5173). Bij eerste installatie: `npm ci`.
 
-1. Maak de projecten aan in het [Supabase-dashboard](https://supabase.com/dashboard).
-2. Open **SQL Editor** in het **testproject** en voer `supabase/migrations/202612100001_initial.sql` volledig uit. Dit is de eerste migratie voor een leeg project. Voer haar niet opnieuw uit over bestaande tabellen. Productie pas instellen/migreren na expliciet akkoord.
-3. Kopieer **Project URL** en **publishable key** uit de projectinstellingen. Alleen deze publieke waarden mogen naar de frontend. Gebruik geen `service_role`, secret key of databasewachtwoord.
-4. Kopieer `.env.example` naar `.env.local` en vervang de voorbeeldwaarden door die van het **testproject**:
+4. Zonder ingevulde key verschijnt een concrete configuratiemelding. **Lokaal verdergaan** bewaart gegevens alleen in deze browser. Accountgegevens worden afzonderlijk opgeslagen; lokale gegevens worden niet stilzwijgend naar een account gekopieerd. Gebruik export/import om ze bewust over te zetten.
+5. Stel in Supabase **Authentication → URL Configuration** de Site URL en toegestane terugkeerlink in: lokaal `http://localhost:5173/taken`; gebruik bij een andere poort die poort. Voeg later de exacte eigen preview-/productielink met `/taken` toe. Schakel e-mailauthenticatie en bevestigingsmails in.
 
-```dotenv
-VITE_SUPABASE_URL=https://jouw-testproject.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_jouw_testkey
-VITE_APP_URL=http://localhost:5173
-```
+## Tabellen aanmaken via de SQL Editor
 
-5. Herstart `npm run dev`. Maak via **Account aanmaken** een persoonlijk account en bevestig de e-mail. In Supabase Auth moet de e-mailprovider aanstaan. Controleer ook SMTP/rate limits wanneer bevestigingsmails niet aankomen. Een tweede testaccount dient om afscherming te verifiëren.
-6. Stel bij **Authentication → URL Configuration** de Site URL en toegestane terugkeerlinks in. Lokaal: `http://localhost:5173/doelen`. Preview: `https://deploy-preview-<PRNUMMER>--<SITENAAM>.netlify.app/doelen`. Productie: `https://<SITENAAM>.netlify.app/doelen`. Gebruik de eigen site, geen algemeen Netlify-wildcard. Herstel van wachtwoorden loopt via dezelfde terugkeerlink.
+**De uitvoering blijft aan de eigenaar. Er is door deze wijziging niets op productie uitgevoerd.** Controleer bovenaan het dashboard de projectreferentie `euvhgdeagojnwoyhtbts`.
 
-Bij gebruik van de Supabase CLI kan dezelfde migratie met `supabase link --project-ref <TESTPROJECTREF>` en `supabase db push` naar het testproject. Controleer altijd de projectref. **Productiemigraties vereisen vooraf expliciet akkoord.**
+Voor een **leeg project**: open elk bestand, kopieer de volledige inhoud en voer die in de SQL Editor uit, in deze volgorde:
 
-## Netlify en GitHub
+1. `supabase/migrations/202612100001_initial.sql`
+2. `supabase/migrations/202612110001_tasks_fitness_weight.sql`
 
-Repository: https://github.com/tijmenvr/persoonlijke_webapp. `main` bevat de goedgekeurde lege basis; de app blijft op `feature/progressie-app` met een pull request naar `main`. Er wordt niet automatisch samengevoegd of naar productie gepubliceerd.
+Als migratie 1 al is toegepast, voer uitsluitend migratie 2 uit. Voer de eerste migratie niet opnieuw over bestaande tabellen uit. Maak vóór een productie-update een back-up. Test beide bestanden eerst op een afzonderlijk testproject. Productiemigratie en merge naar `main` vereisen apart akkoord; deze instructies voeren niets uit.
 
-Koppel in Netlify deze GitHub-repository via **Add new project → Import an existing project → GitHub**. Stel `main` in als productiebranch, buildcommando `npm run build`, uitvoermap `dist`. `netlify.toml` legt die build en een SPA-rewrite vast zodat `/fitness` en `/school` ook na verversen werken. Schakel Deploy Previews voor pull requests in. Omdat `main` nog leeg is, bevat deze branch nog geen publiceerbare app. Keur de eerste livepublicatie afzonderlijk goed vóór samenvoegen of een productie-deploy.
+De tweede migratie is additief: bestaande doelen, boeken, workouts, trainingssets en School blijven behouden. De oorspronkelijke doelvelden blijven bestaan; dag/week worden in de interface Taken, maand/jaar Langetermijntaken. Een optionele positie bewaart de taakvolgorde. Bestaande records zonder positie hebben een vaste ID-volgorde. Er wordt niets naar een archief verplaatst. De nieuwe tabel `body_weights` heeft eigenaar-RLS en maximaal één meting per account/dag. De bestaande transactionele RPC's worden uitgebreid; RLS en samengestelde foreign keys blijven actief.
 
-Stel de volgende waarden in bij **Environment variables**, scope **Builds**:
+De directe PostgreSQL-URL is alleen voor vertrouwde databasegereedschappen. Voor de SQL Editor is geen verbindingsstring nodig. Sla nooit een databasewachtwoord op in `VITE_*`, browsercode, Git of logs.
 
-| Variabele                          | Productiecontext            | Deploy Preview / branch-deploy                                                                      |
-| ---------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`                | URL eigen productieproject  | Productie-URL mag beschikbaar blijven als vergelijkingswaarde; wordt hier niet als backend gebruikt |
-| `VITE_SUPABASE_PUBLISHABLE_KEY`    | Publieke productiekey       | Niet nodig; wordt hier niet gebruikt                                                                |
-| `PREVIEW_SUPABASE_URL`             | Niet nodig                  | URL van het afzonderlijke testproject                                                               |
-| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Niet nodig                  | Publieke key van het testproject                                                                    |
-| `VITE_APP_URL`                     | Bij voorkeur niet instellen | Bij voorkeur niet instellen                                                                         |
+## Oefeningenbibliotheek
 
-Netlify levert de standaard-URL via `URL` en de preview-URL via `DEPLOY_PRIME_URL`. De app gebruikt die bij het bouwen voor de Auth-terugkeerlinks. Een expliciete `VITE_APP_URL` is optioneel, maar mag in previews nooit naar productie wijzen. Omgevingswijzigingen vragen een nieuwe build.
+Bron: https://github.com/yuhonas/free-exercise-db, **Unlicense** (publiek domein). Vastgelegde versie: `1932bd844ae839ec2d9bcdc95be43f49636ee0d4`. Alle **880** bruikbare bronrecords zijn geïmporteerd als compacte metadata zonder afbeeldingen. Daarnaast blijven twee bestaande, afzonderlijke oefeningen beschikbaar (Dead hang en Farmer hold): 882 keuzes bij een nieuw account.
 
-Een preview-build zonder het aparte Supabase-testpaar wordt **geblokkeerd** en valt nooit terug op de productievariabelen. Ook een herkenbaar gelijke productie-/test-URL wordt geweigerd. Bekijk de Deploy Preview op je telefoon en laptop vóór je toestemming geeft voor samenvoegen. Na het koppelen verschijnt de previewlink bij het pull request.
+- Versie en telling: `src/data/exercises-source.meta.json`; licentie: `src/data/EXERCISES-LICENSE.txt`.
+- Reproduceerbaar ophalen van exact deze versie: `node scripts/import-exercises.mjs`.
+- Stabiele UUID's; exacte bekende oefeningen gebruiken de oorspronkelijke IDs. Naam-/type-/gewichtbetekenisvergelijking voorkomt extra kopieën bij herimport. Werkelijke varianten blijven afzonderlijk.
+- De bibliotheek staat in de lokale appbundle en accountcache. Zoeken gebruikt Nederlandse/Engelse aliassen, spiergroep en materiaal. Resultaten worden per 35 getoond; recent gebruikte oefeningen eerst.
+- Bankdrukken gebruikt totaalgewicht/herhalingen; pull-ups extra gewicht/herhalingen; plank seconden; farmer holds gewicht per hand/seconden. Eigen oefeningen blijven beschikbaar voor uitzonderingen.
+
+## Fitness en berekeningen
+
+Een **workout** is een herbruikbaar schema (`routines` in de bestaande opslag). Een uitgevoerde training (`workouts`) krijgt eigen oefeningen/sets. Schemawijzigingen veranderen eerdere sessies niet. De sessieduur komt uit `startedAt` en `endedAt`; de rusttimer en oefenstopwatch hebben afzonderlijke bediening en opslag.
+
+Progressie vergelijkt vandaag plus de voorgaande 27 kalenderdagen met de 28 dagen daarvoor; beide perioden staan met exacte datums op het scherm. Alleen afgevinkte werksets uit afgeronde trainingen tellen. Per oefening/variant en vaste gewichtbetekenis worden de beste gewichten bij hetzelfde aantal herhalingen vergeleken. Bij meerdere gedeelde herhalingsaantallen wordt het hoogste gedeelde aantal gekozen; de details noemen die basis. De mediaan van één verandering per oefening vormt de indicatie per primaire spiergroep. 60 × 8 → 65 × 8 is +8,3%. Een ontbrekende meting is nooit nul. Lichaamsgewicht-/tijdoefeningen tonen losse ontwikkelingen met gelijke vergelijkingsbasis en tellen niet mee in het gezamenlijke gewichtspercentage.
+
+Lichaamsgewicht staat onder Fitness → Gewicht, inclusief Nederlandse komma-invoer, datum, bewerken, verwijderen, een tijdlijn met meetpunten, periodeverandering en export/import. Dagen zonder meting worden niet ingevuld of geïnterpoleerd.
 
 ## Tests
 
@@ -63,24 +66,20 @@ npm run test:e2e
 npm run build
 ```
 
-`npm test` gebruikt een tijdelijke PGlite-database in geheugen (echte PostgreSQL-engine). De migratie draait ongewijzigd; alleen `auth.users`, rollen en `auth.uid()` worden voor de test opgezet. Getest worden onder andere RLS per tabel, verboden accountoverschrijdende koppelingen, idempotente updates en volledig transactioneel herstel na een late importfout.
+Unit-/SQL-tests gebruiken een tijdelijke PGlite-database met een echte PostgreSQL-engine. Beide migraties draaien ongewijzigd. Een upgradeproef vult de eerste database, voert de tweede migratie uit en vergelijkt alle bestaande records. RLS wordt met twee gesimuleerde identiteiten getest; dit test geen echte Supabase Auth.
 
-`npm run test:e2e` start automatisch een lokale test-API op `127.0.0.1:54329` en Vite op poort 5173. Hiervoor moeten deze poorten vrij zijn. De test-API simuleert Supabase Auth en de REST/RPC-laag, gebruikt wel de echte SQL-migratie en is **uitsluitend testcode**; ze wordt niet in `dist` opgenomen. De tests voeren de acht acceptatieroutes op desktop (1440 px) en mobiel (360 px) uit. Ze gebruiken uitsluitend tijdelijke testaccounts en testdata. Dit bewijst geen werking van echte Supabase Auth, e-mail of Netlify-hosting.
+Playwright start een afzonderlijke test-API op `127.0.0.1:54329` en Vite op poort **5184**, zodat een eigen ontwikkelserver op 5173 kan blijven draaien. De tests gebruiken tijdelijke accounts/gegevens en Chrome op 1440 × 1000 en 360 × 800. Auth en REST zijn lokaal gesimuleerd; de SQL is echt. Details en beperkingen: `docs/acceptatie.md`. Fouttraces staan in `test-results` en worden niet gecommit.
 
-De browserconfiguratie gebruikt een lokaal geïnstalleerde Chrome (`channel: chrome`). Ontbreekt Chrome, installeer die of kies lokaal een Playwright-browser en pas het kanaal aan. Fouttraces staan in `test-results` en worden niet gecommit.
+## Opslag en back-up
 
-Voor de echte omgeving moeten dezelfde routes nog worden gecontroleerd met twee eigen testaccounts, twee onafhankelijke browsersessies, een offline training en een Netlify-preview. Zie `docs/acceptatie.md` voor de werkelijke teststatus.
+Persoonlijke gegevens en wachtrijen worden per account lokaal bewaard. **Gesynchroniseerd** verschijnt pas na databasebevestiging. Bij netwerkuitval: **Lokaal bewaard**; synchronisatie wordt bij verbinding, focus en periodiek herhaald. De app moet voor offline invoer al geopend zijn; dit is geen volledig offline geïnstalleerde PWA.
 
-## Opslag, offline en back-up
+Instellingen bevat JSON-export/import van alle twaalf tabelsoorten, inclusief lichaamsgewicht. Oude exports zonder `body_weights` blijven leesbaar. De import valideert velden en relaties vooraf en is transactioneel. Gelijke IDs worden bijgewerkt, overige records blijven bewaard. Synchroniseer vóór import. Exports bevatten persoonlijke gegevens. Uitloggen verwijdert de lokale accountkopie; bij ongesynchroniseerde wijzigingen vraagt de app eerst bevestiging.
 
-Wijzigingen krijgen stabiele UUID's en worden per account lokaal bewaard. **Gesynchroniseerd** verschijnt pas na databasebevestiging. Bij netwerkuitval blijft de status **Lokaal bewaard**; bij terugkomst, vensterfocus en periodiek wordt opnieuw geprobeerd. Een actieve training en timers worden ook na herladen hervat. Tijdens offline werken moet de app al geopend zijn; dit is geen volledig offline geïnstalleerde PWA.
+## Git, previews en publicatie
 
-In **Instellingen** kun je alle elf tabellen van de vier secties als JSON exporteren en importeren. Het hele bestand wordt vooraf gevalideerd, inclusief onderlinge verwijzingen en dubbele ID's. Gelijke ID's worden bijgewerkt, overige records blijven bestaan. Import gebeurt in één databasetransactie; een ongeldige record of verwijzing rolt de hele transactie terug. Synchroniseer lokale wijzigingen vóór import. Bewaar exports privé: ze bevatten je persoonlijke gegevens.
+Repository: https://github.com/tijmenvr/persoonlijke_webapp. Gebruik de bestaande `feature/progressie-app`; behoud conventionele commits (`feat: ...`). Geen automatische merge of productiedeploy. Nieuwe migraties krijgen nieuwe bestanden; wijzig toegepaste migraties niet.
 
-Uitloggen verwijdert de lokale accountkopie. Bij nog niet gesynchroniseerde wijzigingen vraagt de app eerst bevestiging. Gebruik export om die desgewenst veilig te stellen. Accountgegevens en trainingsconcepten hebben een eigen opslagnaam per account. Bij gelijktijdige bewerking van dezelfde record geldt de laatst door de database verwerkte wijziging; dit is een persoonlijke tracker zonder samenwerkeditor.
+De bestaande Netlify-afspraken blijven gelden: productiebranch `main`, build `npm run build`, uitvoermap `dist`, SPA-rewrite via `netlify.toml`. Deploy Previews moeten een **afzonderlijk Supabase-testproject** gebruiken met `PREVIEW_SUPABASE_URL` en `PREVIEW_SUPABASE_PUBLISHABLE_KEY`. Een ontbrekend of met productie identiek previewproject blokkeert de build; er is geen terugval op productie. `VITE_APP_URL` wordt op Netlify afgeleid van `URL`/`DEPLOY_PRIME_URL`. Productie gebruikt `VITE_SUPABASE_URL` en `VITE_SUPABASE_PUBLISHABLE_KEY` van het hierboven genoemde persoonlijke project.
 
-## Latere updates en behoud van gegevens
-
-Maak iedere update op een aparte featurebranch, voer tests en build uit, push en open een pull request. Beoordeel de Netlify Deploy Preview met het testproject. Laat de huidige productieversie beschikbaar. Merge naar `main`, eerste livepublicatie en productiemigraties alleen na expliciet akkoord.
-
-Nieuwe migraties krijgen een nieuw bestand; wijzig eenmaal toegepaste migraties niet. Test eerst op het testproject. Rol uitbreidingen achterwaarts compatibel uit: **eerst additieve migratie na akkoord, daarna de nieuwe app**, terwijl de oude app met de uitgebreide database blijft werken. Verwijder of hernoem oude kolommen pas in een latere migratie wanneer geen oude appversie ze nog gebruikt. Maak vóór productiemigraties ook een databaseback-up. Frontend terugrollen kan dan zonder persoonlijke gegevens te verwijderen.
+Een previewlink is beschikbaar zodra Netlify voor de repository is gekoppeld en Deploy Previews met testinstellingen zijn geconfigureerd. Eerst migraties na eigenaarakkoord, daarna de nieuwe frontend; verwijder oude kolommen pas in een latere migratie.

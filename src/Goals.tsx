@@ -1,158 +1,170 @@
-import { useState } from "react";
-import { usePreference } from "./preferences";
-import { complete, id, movePeriod, nlDate, periodStart, today } from "./domain";
-import type { Period, Row } from "./domain";
+﻿import { useEffect, useState } from "react";
+import { complete, id, periodStart, today } from "./domain";
+import type { Row } from "./domain";
 import { useStore } from "./store";
-import { Delete, Empty, Field, Form, Menu, Modal, text } from "./ui";
-const periods = { day: "Dag", week: "Week", month: "Maand", year: "Jaar" };
+import { Field, Form, Menu, Modal, text } from "./ui";
 export default function Goals() {
   const { rows, save, remove } = useStore();
-  const [period, setPeriod] = usePreference<Period>("goals-period", "week"),
-    [date, setDate] = usePreference("goals-date", today()),
-    [edit, setEdit] = useState<Row<"goals"> | null | undefined>();
-  const start = periodStart(date, period),
-    list = rows.goals.filter((g) => g.period === period && g.date === start);
-  const label =
-    period === "year"
-      ? start.slice(0, 4)
-      : period === "month"
-        ? nlDate(start, { month: "long", year: "numeric" })
-        : period === "week"
-          ? `${nlDate(start, { day: "numeric", month: "short" })} – ${nlDate(movePeriod(start, "day", 6))}`
-          : nlDate(start);
-  function item(g: Row<"goals">) {
-    return (
-      <article className="item goal-item" key={g.id}>
-        <button
-          className={`check ${complete(g) ? "checked" : ""}`}
-          aria-label={
-            complete(g) ? `${g.title} heropenen` : `${g.title} afvinken`
-          }
-          onClick={() =>
-            save("goals", {
-              ...g,
-              ...(g.target
-                ? { count: complete(g) ? Math.max(0, g.target - 1) : g.target }
-                : { done: !g.done }),
-            })
-          }
-        >
-          {complete(g) ? "✓" : ""}
-        </button>
-        <div className="grow">
-          <strong>{g.title}</strong>
-          {g.target ? (
-            <div className="goal-progress">
-              <div className="stepper">
-                <span className="count">
-                  {g.count} van {g.target}
-                </span>
-                <button
-                  aria-label={`${g.title} één meer`}
-                  onClick={() => save("goals", { ...g, count: g.count + 1 })}
-                >
-                  +
-                </button>
-                <button
-                  aria-label={`${g.title} één minder`}
-                  disabled={!g.count}
-                  onClick={() => save("goals", { ...g, count: g.count - 1 })}
-                >
-                  −
-                </button>
-              </div>
-              <span className="goal-state">
-                {complete(g) ? "Afgerond" : "Actief"}
-              </span>
-            </div>
-          ) : (
-            <p>{complete(g) ? "Afgerond" : "Nog te doen"}</p>
-          )}
-          {g.target && <progress value={g.count} max={g.target} />}
-        </div>
-        <Menu>
-          <button onClick={() => setEdit(g)}>Bewerken / verplaatsen</button>
-          <Delete onClick={() => remove("goals", g.id)} />
-        </Menu>
-      </article>
-    );
-  }
+  const [adding, setAdding] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Row<"goals"> | null>(null);
+  const [deleted, setDeleted] = useState<Row<"goals"> | null>(null);
+  useEffect(() => {
+    if (!deleted) return;
+    const t = setTimeout(() => setDeleted(null), 7000);
+    return () => clearTimeout(t);
+  }, [deleted]);
+  const group = (g: Row<"goals">) =>
+    ["month", "year"].includes(g.period) ? "long" : "short";
   return (
     <>
       <header className="page-head">
-        <div>
-          <h1>Doelen</h1>
-        </div>
-        <button className="primary" onClick={() => setEdit(null)}>
-          + Doel toevoegen
-        </button>
+        <h1>Taken</h1>
       </header>
-      <div className="segmented">
-        {Object.entries(periods).map(([k, v]) => (
+      {deleted && (
+        <div role="status" className="banner">
+          Taak verwijderd{" "}
           <button
-            key={k}
-            aria-pressed={period === k}
-            onClick={() => setPeriod(k as Period)}
+            onClick={() => {
+              save("goals", deleted);
+              setDeleted(null);
+            }}
           >
-            {v}
-          </button>
-        ))}
-      </div>
-      <div className="period-nav">
-        <button
-          aria-label="Vorige periode"
-          onClick={() => setDate(movePeriod(start, period, -1))}
-        >
-          ‹
-        </button>
-        <div>
-          <h2>{label}</h2>
-          <button className="link" onClick={() => setDate(today())}>
-            Huidige {periods[period].toLowerCase()}
+            Ongedaan maken
           </button>
         </div>
-        <button
-          aria-label="Volgende periode"
-          onClick={() => setDate(movePeriod(start, period, 1))}
-        >
-          ›
-        </button>
-      </div>
-      <section className="panel">
-        <div className="section-title">
-          <h2>Hier werk ik aan</h2>
-          <span>{list.filter((g) => !complete(g)).length} actief</span>
-        </div>
-        {list.filter((g) => !complete(g)).map(item)}
-        {!list.some((g) => !complete(g)) && (
-          <Empty>
-            Ruimte voor een nieuwe stap. Voeg een doel voor deze periode toe.
-          </Empty>
-        )}
-        <details className="completed">
-          <summary>Afgerond ({list.filter(complete).length})</summary>
-          {list.filter(complete).map(item)}
-        </details>
-      </section>
-      {edit !== undefined && (
-        <Modal
-          title={edit ? "Doel bewerken" : "Nieuw doel"}
-          onClose={() => setEdit(undefined)}
-        >
+      )}
+      {(
+        [
+          ["short", "Taken"],
+          ["long", "Langetermijntaken"],
+        ] as const
+      ).map(([key, label]) => (
+        <section className="task-group" key={key} aria-label={label}>
+          <div className="row group-head">
+            <h2>{label}</h2>
+            <button
+              className="icon"
+              aria-label={`${label} toevoegen`}
+              onClick={() => setAdding(key)}
+            >
+              +
+            </button>
+          </div>
+          {rows.goals
+            .filter((g) => group(g) === key)
+            .sort(
+              (a, b) =>
+                (a.position ?? 0) - (b.position ?? 0) ||
+                a.id.localeCompare(b.id),
+            )
+            .map((g) => (
+              <article
+                className={`item task-item ${complete(g) ? "task-done" : ""}`}
+                key={g.id}
+              >
+                <button
+                  className={`check ${complete(g) ? "checked" : ""}`}
+                  aria-label={`${g.title} ${complete(g) ? "heropenen" : "afvinken"}`}
+                  onClick={() =>
+                    save("goals", {
+                      ...g,
+                      done: !complete(g),
+                      ...(g.target
+                        ? {
+                            count: complete(g)
+                              ? Math.max(0, g.target - 1)
+                              : g.target,
+                          }
+                        : {}),
+                    })
+                  }
+                >
+                  {complete(g) ? "✓" : ""}
+                </button>
+                <button
+                  className="link grow align-left task-title"
+                  onClick={() => setEdit(g)}
+                >
+                  {g.title}
+                  {g.target && (
+                    <small>
+                      {g.count} van {g.target}
+                    </small>
+                  )}
+                </button>
+                {complete(g) ? (
+                  <button
+                    className="icon"
+                    aria-label="Taak verwijderen"
+                    onClick={() => {
+                      remove("goals", g.id);
+                      setDeleted(g);
+                    }}
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <Menu>
+                    <button onClick={() => setEdit(g)}>
+                      Bewerken of verplaatsen
+                    </button>
+                    <button
+                      onClick={() => {
+                        remove("goals", g.id);
+                        setDeleted(g);
+                      }}
+                    >
+                      Taak verwijderen
+                    </button>
+                  </Menu>
+                )}
+              </article>
+            ))}
+          {adding === key && (
+            <Form
+              onSubmit={(f) => {
+                save("goals", {
+                  id: id(),
+                  title: text(f, "title"),
+                  period: key === "long" ? "month" : "day",
+                  date: periodStart(today(), key === "long" ? "month" : "day"),
+                  target: null,
+                  count: 0,
+                  done: false,
+                  position:
+                    Math.max(0, ...rows.goals.map((g) => g.position ?? 0)) + 1,
+                });
+                setAdding(null);
+              }}
+            >
+              <div className="inline-form">
+                <input
+                  aria-label="Nieuwe taak"
+                  name="title"
+                  placeholder="Taak toevoegen"
+                  autoFocus
+                  required
+                  maxLength={200}
+                  enterKeyHint="done"
+                />
+                <button>Toevoegen</button>
+              </div>
+            </Form>
+          )}
+        </section>
+      ))}
+      {edit && (
+        <Modal title="Taak bewerken" onClose={() => setEdit(null)}>
           <Form
             onSubmit={(f) => {
-              const target = Number(text(f, "target")) || null;
-              const p = text(f, "period") as Period;
+              const period = text(f, "group") === "long" ? "month" : "day";
               save("goals", {
-                id: edit?.id || id(),
+                ...edit,
                 title: text(f, "title"),
-                period: p,
-                date: periodStart(text(f, "date"), p),
-                target,
-                count: edit?.count || 0,
-                done: edit?.done || false,
+                period,
+                date: periodStart(edit.date, period),
               });
-              setEdit(undefined);
+              setEdit(null);
             }}
           >
             <Field label="Titel">
@@ -160,37 +172,27 @@ export default function Goals() {
                 name="title"
                 required
                 maxLength={200}
-                defaultValue={edit?.title}
-                autoFocus
+                defaultValue={edit.title}
               />
             </Field>
-            <Field label="Periode">
-              <select name="period" defaultValue={edit?.period || period}>
-                {Object.entries(periods).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
+            <Field label="Groep">
+              <select name="group" defaultValue={group(edit)}>
+                <option value="short">Taken</option>
+                <option value="long">Langetermijntaken</option>
               </select>
             </Field>
-            <Field label="Datum in de gewenste periode">
-              <input
-                type="date"
-                name="date"
-                required
-                defaultValue={edit?.date || start}
-              />
-            </Field>
-            <Field label="Streefwaarde (leeg voor afvinken)">
-              <input
-                type="number"
-                name="target"
-                min="1"
-                max="1000000"
-                step="1"
-                defaultValue={edit?.target || ""}
-              />
-            </Field>
+            {edit.target && (
+              <Field label="Teller">
+                <input
+                  type="number"
+                  min={0}
+                  value={edit.count}
+                  onChange={(e) =>
+                    setEdit({ ...edit, count: Number(e.target.value) })
+                  }
+                />
+              </Field>
+            )}
             <button className="primary">Opslaan</button>
           </Form>
         </Modal>

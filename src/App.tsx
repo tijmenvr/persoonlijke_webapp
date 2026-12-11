@@ -18,7 +18,7 @@ import Books from "./Books";
 import School from "./School";
 import { useKeyboardViewport } from "./useKeyboardViewport";
 const tabs = [
-  { key: "doelen", label: "Doelen", icon: Target },
+  { key: "taken", label: "Taken", icon: Target },
   { key: "fitness", label: "Fitness", icon: Dumbbell },
   { key: "boeken", label: "Boeken", icon: BookOpen },
   { key: "school", label: "School", icon: GraduationCap },
@@ -50,7 +50,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
     <Modal title="Instellingen" onClose={onClose}>
       <p>
         {demo
-          ? "Proefmodus: gegevens staan alleen in deze browser."
+          ? "Gegevens worden lokaal in deze browser bewaard."
           : "Je gegevens zijn privé en gekoppeld aan je account."}
       </p>
       <h3>Back-up</h3>
@@ -88,9 +88,10 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
                 <li key={k}>
                   {
                     {
-                      goals: "doelen",
+                      goals: "taken",
                       exercises: "oefeningen",
-                      routines: "routines",
+                      routines: "workouts",
+                      body_weights: "gewichtsmetingen",
                       workouts: "trainingen",
                       workout_exercises: "trainingsoefeningen",
                       sets: "sets",
@@ -146,17 +147,21 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
   );
 }
 function Shell() {
-  const { rows, status, error, feedback, demo, userId } = useStore();
+  const { rows, status, error, feedback, userId } = useStore();
   const [settings, setSettings] = useState(false);
   const lastKey = `progressie:tab:${userId}`;
   const fromPath = () => {
-    const p = location.pathname.split("/")[1];
+    let p = location.pathname.split("/")[1];
+    if (p === "doelen") {
+      p = "taken";
+      history.replaceState(null, "", "/taken");
+    }
     const saved = localStorage.getItem(lastKey);
     return tabs.some((t) => t.key === p)
       ? p
       : tabs.some((t) => t.key === saved)
         ? saved!
-        : "doelen";
+        : "taken";
   };
   const [section, setSection] = useState(fromPath);
   useEffect(() => {
@@ -178,11 +183,11 @@ function Shell() {
     <div className="app-shell">
       <aside className="sidebar">
         <a
-          href="/doelen"
+          href="/taken"
           className="brand"
           onClick={(e) => {
             e.preventDefault();
-            go("doelen");
+            go("taken");
           }}
         >
           <span>{APP_NAME}</span>
@@ -232,12 +237,6 @@ function Shell() {
           </div>
         </div>
         <main id="main">
-          {demo && (
-            <p className="banner demo">
-              Lokale proefmodus · geen account of synchronisatie tussen
-              apparaten.
-            </p>
-          )}
           {feedback && (
             <p className="banner" role="status">
               {feedback}
@@ -268,7 +267,7 @@ function Shell() {
               <span>Hervatten</span>
             </button>
           )}
-          {section === "doelen" ? (
+          {section === "taken" ? (
             <Goals />
           ) : section === "fitness" ? (
             <Fitness />
@@ -287,7 +286,9 @@ export default function App() {
   useKeyboardViewport();
   const [session, setSession] = useState<Session | null>(null),
     [loading, setLoading] = useState(!!supabase),
-    [demo, setDemo] = useState(false),
+    [demo, setDemo] = useState(
+      localStorage.getItem("progressie:local") === "true",
+    ),
     [mode, setMode] = useState<"login" | "signup" | "reset" | "password">(
       "login",
     ),
@@ -318,10 +319,11 @@ export default function App() {
       <DataProvider
         key={session?.user.id || "demo"}
         session={session}
-        demo={demo}
+        demo={demo && !session}
         exit={() => {
           setSession(null);
           setDemo(false);
+          localStorage.removeItem("progressie:local");
           setMode("login");
         }}
       >
@@ -332,7 +334,7 @@ export default function App() {
     <div className="auth">
       <div className="auth-intro">
         <h1>{APP_NAME}</h1>
-        <div className="auth-sections">Doelen · Fitness · Boeken · School</div>
+        <div className="auth-sections">Taken · Fitness · Boeken · School</div>
       </div>
       <section className="auth-card">
         <h2>
@@ -371,11 +373,11 @@ export default function App() {
                     ? await supabase!.auth.signUp({
                         email,
                         password,
-                        options: { emailRedirectTo: appUrl + "/doelen" },
+                        options: { emailRedirectTo: appUrl + "/taken" },
                       })
                     : mode === "reset"
                       ? await supabase!.auth.resetPasswordForEmail(email, {
-                          redirectTo: appUrl + "/doelen",
+                          redirectTo: appUrl + "/taken",
                         })
                       : mode === "password"
                         ? await supabase!.auth.updateUser({ password })
@@ -460,10 +462,16 @@ export default function App() {
           </div>
         )}
         <hr />
-        <button className="secondary full" onClick={() => setDemo(true)}>
-          Bekijk lokale proefmodus
+        <button
+          className="secondary full"
+          onClick={() => {
+            localStorage.setItem("progressie:local", "true");
+            setDemo(true);
+          }}
+        >
+          Lokaal verdergaan
         </button>
-        <small>Proefgegevens staan alleen op dit apparaat.</small>
+        <small>Lokaal bewaard op dit apparaat.</small>
       </section>
     </div>
   );

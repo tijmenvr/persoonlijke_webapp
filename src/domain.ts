@@ -20,9 +20,15 @@ export const typeLabels = {
   weight_time: "Gewicht en tijd",
 };
 export const schemas = {
+  body_weights: z.strictObject({
+    ...base,
+    date,
+    kg: z.number().finite().positive().max(1000),
+  }),
   goals: z.strictObject({
     ...base,
     title,
+    position: num.optional(),
     period: z.enum(["day", "week", "month", "year"]),
     date,
     target: z.number().int().min(1).max(1000000).nullable(),
@@ -203,10 +209,15 @@ export function previousSets(
   return [];
 }
 export function validateRelations(rows: Rows) {
+  if (
+    new Set(rows.body_weights.map((w) => w.date)).size !==
+    rows.body_weights.length
+  )
+    throw Error("Er bestaat al een gewichtsmeting voor deze dag.");
   const has = (k: Kind, v: string) => rows[k].some((r) => r.id === v);
   for (const g of rows.goals)
     if (g.date !== periodStart(g.date, g.period))
-      throw Error("Doelperiode moet op de eerste dag beginnen.");
+      throw Error("Taakperiode moet op de eerste dag beginnen.");
   if (rows.workouts.filter((w) => !w.endedAt).length > 1)
     throw Error("Er mag maar één actieve training zijn.");
   for (const r of rows.routines)
@@ -257,7 +268,14 @@ export function parseBackup(value: unknown): Rows {
       exportedAt: z.iso.datetime(),
       data: z
         .strictObject(
-          Object.fromEntries(kinds.map((k) => [k, z.array(schemas[k])])) as {
+          Object.fromEntries(
+            kinds.map((k) => [
+              k,
+              k === "body_weights"
+                ? z.array(schemas[k]).default([])
+                : z.array(schemas[k]),
+            ]),
+          ) as unknown as {
             [K in Kind]: z.ZodArray<(typeof schemas)[K]>;
           },
         )
