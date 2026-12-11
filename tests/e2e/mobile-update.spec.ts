@@ -105,6 +105,8 @@ async function start(p: Page) {
 test.beforeEach(async ({ request, page }) => {
   await request.post(api + "/__test/reset");
   await page.clock.install({ time: new Date("2026-12-11T12:00:00Z") });
+  // Keep elapsed-time assertions independent of CI rendering/network speed.
+  await page.clock.pauseAt(new Date("2026-12-11T12:00:01Z"));
 });
 test.afterEach(async ({ page }) => {
   expect(
