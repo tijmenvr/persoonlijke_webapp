@@ -247,6 +247,7 @@ test("donker thema · vijf settypen, vorige prestatie, volgende set, invoer en o
 }, info) => {
   await login(page);
   await go(page, "Fitness");
+  await page.getByRole("button", { name: "Hervat", exact: true }).click();
   const bank = page.locator(".exercise").filter({
     has: page.getByRole("heading", { name: "Bankdrukken", exact: true }),
   });

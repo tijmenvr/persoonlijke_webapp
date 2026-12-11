@@ -34,7 +34,6 @@ export default function ExerciseLibrary({
             setQuery(e.target.value);
             setLimit(35);
           }}
-          placeholder="Bankdrukken of bench press"
         />
       </Field>
       <div className="library-filters">

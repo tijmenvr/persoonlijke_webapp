@@ -68,7 +68,9 @@ test("1 · taken blijven op dezelfde plek na afvinken en herladen, heropenen en 
   await page.goto("/doelen");
   await expect(page).toHaveURL(/\/taken$/);
   for (const title of ["Eerste taak", "Tweede taak"]) {
-    await page.getByLabel("Taken toevoegen", { exact: true }).click();
+    await page
+      .getByRole("button", { name: "+ Taak toevoegen", exact: true })
+      .click();
     await page.getByLabel("Nieuwe taak").fill(title);
     await page.getByLabel("Nieuwe taak").press("Enter");
   }
@@ -112,17 +114,22 @@ test("2 · bankdrukken, extra gewicht, plank, hervatten en vorige prestaties", a
   await plank.getByLabel("Set 1 afvinken", { exact: true }).click();
   await synced(page);
   await go(page, "School");
-  await page.getByRole("button", { name: /Hervat training/ }).click();
+  await page.getByRole("button", { name: /Hervat training|^Hervat$/ }).click();
   await expect(page.locator(".exercise")).toHaveCount(3);
   await expect(page.locator(".set-done")).toHaveCount(3);
   await page.reload();
+  await page.getByRole("button", { name: "Hervat", exact: true }).click();
   await expect(page.locator(".set-done")).toHaveCount(3);
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Training afronden", exact: true })
     .click();
   await synced(page);
-  const earlier = page.locator(".item").filter({ hasText: "Vrije training" });
+  await page
+    .locator(".agenda-session")
+    .filter({ hasText: "Vrije training" })
+    .click();
+  const earlier = page.locator(".workout-title");
   await menu(earlier);
   await earlier
     .getByRole("button", { name: "Training herhalen", exact: true })
@@ -136,16 +143,10 @@ test("2 · bankdrukken, extra gewicht, plank, hervatten en vorige prestaties", a
   await expect(page.locator(".previous").nth(2)).toHaveText(
     "Vorige keer: 0:45 min",
   );
-  await page.getByRole("button", { name: "Geschiedenis", exact: true }).click();
+  await page.getByRole("button", { name: "Agenda", exact: true }).click();
   await page
-    .getByLabel("Oefening", { exact: true })
-    .selectOption(builtinExercises[0].id);
-  await page.locator('svg g[role="button"]').click();
-  await expect(
-    page.getByText("Set 1 · 60 kg × 8", { exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Training corrigeren", exact: true })
+    .locator(".agenda-session")
+    .filter({ hasText: "Vrije training" })
     .click();
   const corrected = page.locator(".exercise").filter({
     has: page.getByRole("heading", { name: "Bankdrukken", exact: true }),
@@ -153,14 +154,19 @@ test("2 · bankdrukken, extra gewicht, plank, hervatten en vorige prestaties", a
   await corrected.getByLabel("Set 1 gewicht", { exact: true }).fill("65");
   await corrected.getByLabel("Set 1 herhalingen", { exact: true }).fill("9");
   await corrected.getByLabel("Set 1 afvinken", { exact: true }).click();
-  await page.getByRole("button", { name: "Geschiedenis", exact: true }).click();
+  await synced(page);
+  await page.reload();
+  await synced(page);
+  await page
+    .locator(".agenda-session")
+    .filter({ hasText: "Vrije training" })
+    .click();
   await expect(
-    page.getByText("Set 1 · 65 kg × 9", { exact: true }),
-  ).toBeVisible();
-  await expect(page.locator('svg g[role="button"]')).toHaveAttribute(
-    "aria-label",
-    /65/,
-  );
+    page
+      .locator(".exercise")
+      .first()
+      .getByLabel("Set 1 gewicht", { exact: true }),
+  ).toHaveValue("65");
 });
 test("3 · offline afgevinkte set komt eenmaal in PostgreSQL", async ({
   page,
@@ -180,7 +186,7 @@ test("3 · offline afgevinkte set komt eenmaal in PostgreSQL", async ({
     "Lokaal bewaard",
   );
   await go(page, "School");
-  await page.getByRole("button", { name: /Hervat training/ }).click();
+  await page.getByRole("button", { name: /Hervat training|^Hervat$/ }).click();
   await expect(page.locator(".set-done")).toHaveCount(1);
   await context.setOffline(false);
   await synced(page);
@@ -286,7 +292,9 @@ test("6 · onafhankelijke browsersessie, tweede account en uitloggen", async ({
   browser,
 }) => {
   await login(page);
-  await page.getByLabel("Taken toevoegen", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "+ Taak toevoegen", exact: true })
+    .click();
   await page.getByLabel("Nieuwe taak").fill("Privédoel Anna");
   await page.getByLabel("Nieuwe taak").press("Enter");
   await synced(page);
@@ -397,9 +405,9 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
 }) => {
   await login(page);
   await go(page, "Fitness");
-  await page.getByRole("button", { name: "Workouts", exact: true }).click();
+  await page.getByRole("button", { name: "Trainingen", exact: true }).click();
   await page
-    .getByRole("button", { name: "+ Workout maken", exact: true })
+    .getByRole("button", { name: "Workout maken", exact: true })
     .click();
   await page.getByLabel("Workoutnaam").fill("Full-body maandag");
   const names = ["Bankdrukken", "Push-ups", "Pull-ups", "Plank", "Farmer hold"];
@@ -421,7 +429,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
   await page
     .locator(".item")
     .filter({ hasText: "Full-body maandag" })
-    .getByRole("button", { name: "Start workout", exact: true })
+    .getByRole("button", { name: "Start", exact: true })
     .click();
   await expect(page.locator(".exercise")).toHaveCount(5);
   const bench = page.locator(".exercise").filter({
@@ -473,7 +481,7 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     path: test.info().outputPath("vijf-typen.png"),
     fullPage: true,
   });
-  await page.getByRole("button", { name: "Workouts", exact: true }).click();
+  await page.getByRole("button", { name: "Trainingen", exact: true }).click();
   const routine = page
     .locator(".item")
     .filter({ hasText: "Full-body maandag" });
@@ -483,14 +491,18 @@ test("extra · routines, vijf typen, omwisselen en afzonderlijk routine bijwerke
     builtinExercises[0].id,
   );
   await page.getByLabel("Sluiten", { exact: true }).click();
-  await page.getByRole("button", { name: /Hervat training/ }).click();
+  await page.getByRole("button", { name: /Hervat training|^Hervat$/ }).click();
   await page.getByLabel("Ook de routine bijwerken").check();
   page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "Training afronden", exact: true })
     .click();
+  await page
+    .locator(".agenda-session")
+    .filter({ hasText: "Full-body maandag" })
+    .click();
   await expect(page.getByText(/5 afgeronde sets/)).toBeVisible();
-  await page.getByRole("button", { name: "Workouts", exact: true }).click();
+  await page.getByRole("button", { name: "Trainingen", exact: true }).click();
   await menu(routine);
   await routine.getByRole("button", { name: "Bewerken", exact: true }).click();
   await expect(page.getByLabel("Oefening 1", { exact: true })).toHaveValue(
@@ -513,7 +525,7 @@ test("extra · stopwatch en rusttimer hervatten op basis van werkelijke tijd", a
     .click();
   await page.clock.fastForward(65000);
   await go(page, "School");
-  await page.getByRole("button", { name: /Hervat training/ }).click();
+  await page.getByRole("button", { name: /Hervat training|^Hervat$/ }).click();
   const resumed = page.locator(".exercise");
   await resumed.locator(".set-row summary").click();
   await resumed.getByRole("button", { name: "Stopwatch", exact: true }).click();

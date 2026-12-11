@@ -42,13 +42,6 @@ export default function Goals() {
         <section className="task-group" key={key} aria-label={label}>
           <div className="row group-head">
             <h2>{label}</h2>
-            <button
-              className="icon"
-              aria-label={`${label} toevoegen`}
-              onClick={() => setAdding(key)}
-            >
-              +
-            </button>
           </div>
           {rows.goals
             .filter((g) => group(g) === key)
@@ -120,6 +113,11 @@ export default function Goals() {
                 )}
               </article>
             ))}
+          <button className="task-add link" onClick={() => setAdding(key)}>
+            {key === "long"
+              ? "+ Langetermijntaak toevoegen"
+              : "+ Taak toevoegen"}
+          </button>
           {adding === key && (
             <Form
               onSubmit={(f) => {
@@ -138,15 +136,16 @@ export default function Goals() {
               }}
             >
               <div className="inline-form">
-                <input
-                  aria-label="Nieuwe taak"
-                  name="title"
-                  placeholder="Taak toevoegen"
-                  autoFocus
-                  required
-                  maxLength={200}
-                  enterKeyHint="done"
-                />
+                <Field label="Nieuwe taak">
+                  <input
+                    aria-label="Nieuwe taak"
+                    name="title"
+                    autoFocus
+                    required
+                    maxLength={200}
+                    enterKeyHint="done"
+                  />
+                </Field>
                 <button>Toevoegen</button>
               </div>
             </Form>

@@ -1,3 +1,4 @@
+import { Appearance } from "./theme";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -53,6 +54,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
           ? "Gegevens worden lokaal in deze browser bewaard."
           : "Je gegevens zijn privé en gekoppeld aan je account."}
       </p>
+      <Appearance />
       <h3>Back-up</h3>
       <button className="secondary" onClick={download}>
         Alle gegevens exporteren (JSON)
@@ -149,6 +151,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 function Shell() {
   const { rows, status, error, feedback, userId } = useStore();
   const [settings, setSettings] = useState(false);
+  const [resumeFitness, setResumeFitness] = useState(false);
   const lastKey = `progressie:tab:${userId}`;
   const fromPath = () => {
     let p = location.pathname.split("/")[1];
@@ -168,6 +171,7 @@ function Shell() {
     localStorage.setItem(lastKey, section);
   }, [lastKey, section]);
   function go(key: string) {
+    setResumeFitness(false);
     setSection(key);
     localStorage.setItem(lastKey, key);
     history.pushState(null, "", `/${key}`);
@@ -252,12 +256,12 @@ function Shell() {
               </button>
             </div>
           )}
-          {active && (
+          {active && section !== "fitness" && (
             <button
               className="resume"
               onClick={() => {
                 go("fitness");
-                window.dispatchEvent(new Event("resume-workout"));
+                setResumeFitness(true);
               }}
             >
               <Dumbbell size={19} />
@@ -270,7 +274,7 @@ function Shell() {
           {section === "taken" ? (
             <Goals />
           ) : section === "fitness" ? (
-            <Fitness />
+            <Fitness resumeOnOpen={resumeFitness} />
           ) : section === "boeken" ? (
             <Books />
           ) : (

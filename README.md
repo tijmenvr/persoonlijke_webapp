@@ -1,6 +1,6 @@
 ﻿# Mijn progressie
 
-Nederlandstalige persoonlijke tracker met Taken, Fitness, Boeken en School. React, TypeScript, Vite en Supabase. Kalenderdagen gebruiken Europe/Amsterdam. De vijf themakleuren staan centraal in `src/styles.css`; DM Sans voor inhoud, Manrope voor koppen.
+Nederlandstalige persoonlijke tracker met Taken, Fitness, Boeken en School. React, TypeScript, Vite en Supabase. Kalenderdagen gebruiken Europe/Amsterdam. De kleurrollen voor donker en licht staan centraal in `src/styles.css`; DM Sans voor inhoud, Manrope voor koppen.
 
 ## Lokaal starten en Supabase koppelen
 
@@ -95,3 +95,15 @@ NOTIFY pgrst, 'reload schema';
 ```
 
 Als alleen de uitbreiding ontbreekt, voer uitsluitend `202612110001_tasks_fitness_weight.sql` uit, gevolgd door bovenstaande cacheverversing. Klik daarna in de app op **Synchroniseer**. De lokale wachtrij blijft bij deze fout behouden; je hoeft gegevens niet opnieuw in te voeren of uit te loggen.
+
+## Fitnessagenda en weergave
+
+Fitness opent met **Agenda**. De maand heeft maandag als eerste weekdag, markeringen voor afgeronde trainingen, maandpijlen, horizontale swipe en Vandaag. Verticale beweging wisselt geen maand. Sessies horen bij hun startdag in Europe/Amsterdam, ook als zij na middernacht eindigen. De naam, starttijd, duur en uitgevoerde sets zijn via die dag te openen. Prestatie-indicaties blijven bereikbaar onder de agenda.
+
+**Trainingen** toont de opgeslagen workouts direct, met Start, een bewerk-/duplicatiemenu en Workout maken onderaan. Een lopende sessie kan worden hervat of na bevestiging verwijderd; schema en eerdere sessies blijven bewaard. Alle verwijderingen gaan door dezelfde transactionele wachtrij, ook wanneer er nog offline wijzigingen zijn.
+
+**Gewicht ? Alle metingen** toont alle metingen van nieuw naar oud en een terugknop. De oude fout ontstond doordat de tekstwaarde all naar een getal werd omgezet en daarna een ongeldige datum werd geformatteerd. Deze waarde komt niet meer in de datumberekening terecht. Een lege lijst, oude meetdatums en Nederlandse decimalen zijn getest; een ophaalfout biedt Opnieuw proberen zonder de lokale kopie te verwijderen.
+
+**Instellingen ? Weergave** wisselt direct tussen Donker (zwart) en Licht (wit), beide met oranje accent. De voorkeur staat op dit apparaat onder progressie:theme en wordt in index.html v??r de stylesheet toegepast. Zonder voorkeur is het thema donker. Accenttekst en focus op wit gebruiken een donkerder oranje voor contrast; primaire oranje knoppen hebben zwarte tekst. De tabellen en opgeslagen accountgegevens veranderen niet; er is voor deze update geen migratie nodig.
+
+Mobiele voorbeelden: [donkere agenda](docs/screenshots/fitness-agenda-dark-360.png) en [lichte agenda](docs/screenshots/fitness-agenda-light-360.png).

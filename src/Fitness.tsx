@@ -1,8 +1,8 @@
+import FitnessAgenda from "./FitnessAgenda";
 import ExerciseLibrary from "./ExerciseLibrary";
 import Progress from "./Progress";
 import BodyWeight from "./BodyWeight";
 import { useEffect, useState } from "react";
-import { usePreference } from "./preferences";
 import {
   decimal,
   exerciseTypes,
@@ -11,6 +11,7 @@ import {
   performance,
   previousSets,
   sorted,
+  today,
   typeLabels,
 } from "./domain";
 import type { Row } from "./domain";
@@ -190,9 +191,11 @@ function SetRow({
       set.weight === null ? "" : String(set.weight).replace(".", ","),
     ),
     [reps, setReps] = useState(set.reps === null ? "" : String(set.reps)),
-    [seconds, setSeconds] = useState(String((set.seconds ?? 0) % 60)),
+    [seconds, setSeconds] = useState(
+      set.seconds === null ? "" : String(set.seconds % 60),
+    ),
     [minutes, setMinutes] = useState(
-      String(Math.floor((set.seconds ?? 0) / 60)),
+      set.seconds === null ? "" : String(Math.floor(set.seconds / 60)),
     ),
     [watch, setWatch] = useState(false);
   const timed = ["time", "weight_time"].includes(ex.type),
@@ -383,11 +386,15 @@ function SessionTimer({ workout }: { workout: Row<"workouts"> }) {
     </div>
   );
 }
-export default function Fitness() {
+export default function Fitness({
+  resumeOnOpen = false,
+}: {
+  resumeOnOpen?: boolean;
+}) {
   const { rows, save, batch, remove, userId } = useStore();
-  const [view, setView] = usePreference<
-      "workouts" | "routines" | "history" | "progress" | "weight"
-    >("fitness-view", "workouts"),
+  const [view, setView] = useState<
+      "agenda" | "workouts" | "routines" | "weight"
+    >(resumeOnOpen ? "workouts" : "agenda"),
     [editWorkout, setEditWorkout] = useState<string | null>(null),
     [picker, setPicker] = useState<{
       workoutId: string;
@@ -400,8 +407,8 @@ export default function Fitness() {
       Row<"routines"> | null | undefined
     >(),
     [routineItems, setRoutineItems] = useState<Row<"routines">["items"]>([]),
-    [historyId, setHistoryId] = useState(""),
-    [point, setPoint] = useState<string | null>(null),
+    [selectedDay, setSelectedDay] = useState(today()),
+    [deleting, setDeleting] = useState<Row<"workouts"> | null>(null),
     [updateRoutine, setUpdateRoutine] = useState(false);
   const active = rows.workouts.find((w) => !w.endedAt),
     workout = rows.workouts.find((w) => w.id === (editWorkout || active?.id));
@@ -417,6 +424,7 @@ export default function Fitness() {
   function start(routine?: Row<"routines">, repeat?: Row<"workouts">) {
     if (active) {
       setEditWorkout(null);
+      setView("workouts");
       return;
     }
     const w: Row<"workouts"> = {
@@ -470,7 +478,20 @@ export default function Fitness() {
       })),
       { kind: "workouts", id: w.id, data: null },
     ]);
+    for (const key of Object.keys(localStorage)) {
+      if (
+        key === `${timerKey}:rest:${w.id}` ||
+        rows.sets.some(
+          (s) =>
+            es.some((e) => e.id === s.workoutExerciseId) &&
+            key === `${timerKey}:set:${s.id}`,
+        )
+      )
+        localStorage.removeItem(key);
+    }
     setEditWorkout(null);
+    setView("agenda");
+    setDeleting(null);
   }
   function removeExercise(e: Row<"workout_exercises">) {
     batch([
@@ -548,43 +569,6 @@ export default function Fitness() {
       ),
     }));
   }
-  const historyEx = rows.exercises.find((e) => e.id === historyId);
-  const history = historyEx
-    ? rows.workouts
-        .filter((w) => w.endedAt)
-        .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-        .map((w) => {
-          const es = rows.workout_exercises.filter(
-            (e) => e.workoutId === w.id && e.exerciseId === historyEx.id,
-          );
-          const sets = es.flatMap((e) =>
-            sorted(
-              rows.sets.filter((s) => s.workoutExerciseId === e.id && s.done),
-            ),
-          );
-          return {
-            w,
-            sets,
-            value: Math.max(
-              0,
-              ...sets.map((s) =>
-                historyEx.type === "reps"
-                  ? s.reps || 0
-                  : historyEx.type === "time"
-                    ? s.seconds || 0
-                    : s.weight || 0,
-              ),
-            ),
-          };
-        })
-        .filter((p) => p.sets.length)
-    : [];
-  const metric =
-    historyEx?.type === "reps"
-      ? "Meeste herhalingen (herhalingen)"
-      : historyEx?.type === "time"
-        ? "Langste tijd (seconden)"
-        : `Hoogste gewicht (kg · ${historyEx ? modes[historyEx.weightMode].toLowerCase() : ""})`;
   return (
     <>
       <header className="page-head">
@@ -598,23 +582,49 @@ export default function Fitness() {
         )}
       </header>
       <div className="segmented fitness-tabs">
-        {(
-          ["workouts", "routines", "history", "progress", "weight"] as const
-        ).map((k) => (
+        {(["agenda", "routines", "weight"] as const).map((k) => (
           <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>
             {
               {
-                workouts: "Trainingen",
-                routines: "Workouts",
-                progress: "Progressie",
+                agenda: "Agenda",
+                routines: "Trainingen",
                 weight: "Gewicht",
-                history: "Geschiedenis",
               }[k]
             }
           </button>
         ))}
       </div>
-      {view === "progress" && <Progress />}
+      {active && view !== "workouts" && (
+        <div className="active-session">
+          <strong>{active.name}</strong>
+          <SessionTimer workout={active} />
+          <button
+            onClick={() => {
+              setEditWorkout(null);
+              setView("workouts");
+            }}
+          >
+            Hervat
+          </button>
+        </div>
+      )}
+      {view === "agenda" && (
+        <>
+          <FitnessAgenda
+            workouts={rows.workouts}
+            selected={selectedDay}
+            setSelected={setSelectedDay}
+            onOpen={(w) => {
+              setEditWorkout(w.id);
+              setView("workouts");
+            }}
+          />
+          <details className="fitness-analysis">
+            <summary>Prestatie-indicaties per spiergroep</summary>
+            <Progress />
+          </details>
+        </>
+      )}
       {view === "weight" && <BodyWeight />}
       {view === "workouts" && (
         <>
@@ -623,15 +633,20 @@ export default function Fitness() {
               <SessionTimer workout={workout} />
               <section className="workout-title">
                 <div>
-                  <input
-                    aria-label="Trainingsnaam"
-                    value={workout.name}
-                    maxLength={200}
-                    onChange={(e) => {
-                      if (e.target.value.trim())
-                        save("workouts", { ...workout, name: e.target.value });
-                    }}
-                  />
+                  <Field label="Trainingsnaam">
+                    <input
+                      aria-label="Trainingsnaam"
+                      value={workout.name}
+                      maxLength={200}
+                      onChange={(e) => {
+                        if (e.target.value.trim())
+                          save("workouts", {
+                            ...workout,
+                            name: e.target.value,
+                          });
+                      }}
+                    />
+                  </Field>
                   <p>
                     {nlDate(workout.startedAt, {
                       day: "numeric",
@@ -646,6 +661,14 @@ export default function Fitness() {
                   </p>
                 </div>
                 <Menu>
+                  {workout.endedAt && (
+                    <button
+                      disabled={!!active}
+                      onClick={() => start(undefined, workout)}
+                    >
+                      Training herhalen
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setRoutineItems(fromWorkout(workout));
@@ -654,10 +677,16 @@ export default function Fitness() {
                   >
                     Als workout opslaan
                   </button>
-                  <Delete
-                    label="Training verwijderen"
-                    onClick={() => deleteWorkout(workout)}
-                  />
+                  {!workout.endedAt ? (
+                    <button onClick={() => setDeleting(workout)}>
+                      Huidige workout verwijderen
+                    </button>
+                  ) : (
+                    <Delete
+                      label="Training verwijderen"
+                      onClick={() => deleteWorkout(workout)}
+                    />
+                  )}
                 </Menu>
               </section>
               {sorted(
@@ -801,7 +830,9 @@ export default function Fitness() {
                           });
                       }
                       batch(changes);
-                      setEditWorkout(workout.id);
+                      setEditWorkout(null);
+                      setSelectedDay(today(new Date(workout.startedAt)));
+                      setView("agenda");
                     }}
                   >
                     Training afronden
@@ -825,8 +856,13 @@ export default function Fitness() {
                     afgeronde sets. Correcties worden ook in de geschiedenis
                     verwerkt.
                   </p>
-                  <button onClick={() => setEditWorkout(null)}>
-                    Terug naar trainingen
+                  <button
+                    onClick={() => {
+                      setEditWorkout(null);
+                      setView("agenda");
+                    }}
+                  >
+                    Terug naar agenda
                   </button>
                 </>
               )}
@@ -836,74 +872,12 @@ export default function Fitness() {
               <Empty>Begin met een vrije training of kies een workout.</Empty>
             </section>
           )}
-          <h2 className="section-heading">Eerdere trainingen</h2>
-          <section className="panel">
-            {rows.workouts
-              .filter((w) => w.endedAt)
-              .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-              .map((w) => (
-                <article className="item" key={w.id}>
-                  <button
-                    className="link grow align-left"
-                    onClick={() => {
-                      setEditWorkout(w.id);
-                      window.scrollTo(0, 0);
-                    }}
-                  >
-                    <strong>{w.name}</strong>
-                    <p>
-                      {nlDate(w.startedAt)} ·{" "}
-                      {Math.round(
-                        (Date.parse(w.endedAt!) - Date.parse(w.startedAt)) /
-                          60000,
-                      )}{" "}
-                      min ·{" "}
-                      {
-                        rows.sets.filter(
-                          (s) =>
-                            s.done &&
-                            rows.workout_exercises.some(
-                              (e) =>
-                                e.id === s.workoutExerciseId &&
-                                e.workoutId === w.id,
-                            ),
-                        ).length
-                      }{" "}
-                      sets
-                    </p>
-                  </button>
-                  <Menu>
-                    <button
-                      disabled={!!active}
-                      onClick={() => start(undefined, w)}
-                    >
-                      Training herhalen
-                    </button>
-                    <button
-                      onClick={() => {
-                        setRoutineItems(fromWorkout(w));
-                        setRoutineEdit(null);
-                      }}
-                    >
-                      Als workout opslaan
-                    </button>
-                    <Delete onClick={() => deleteWorkout(w)} />
-                  </Menu>
-                </article>
-              ))}
-            {!rows.workouts.some((w) => w.endedAt) && (
-              <Empty>Je afgeronde trainingen komen hier.</Empty>
-            )}
-          </section>
         </>
       )}
       {view === "routines" && (
         <>
           <div className="row">
             <h2>Mijn workouts</h2>
-            <button className="secondary" onClick={() => openRoutine(null)}>
-              + Workout maken
-            </button>
           </div>
           <section className="panel">
             {rows.routines.map((r) => (
@@ -915,8 +889,8 @@ export default function Fitness() {
                     {r.items.reduce((n, e) => n + e.sets, 0)} sets
                   </p>
                 </div>
-                <button disabled={!!active} onClick={() => start(r)}>
-                  Start workout
+                <button onClick={() => start(r)}>
+                  {active ? "Hervat huidige workout" : "Start"}
                 </button>
                 <Menu>
                   <button onClick={() => openRoutine(r)}>Bewerken</button>
@@ -952,154 +926,24 @@ export default function Fitness() {
               <Empty>Sla je vaste oefeningen en sets op als workout.</Empty>
             )}
           </section>
+          <button className="secondary full" onClick={() => openRoutine(null)}>
+            Workout maken
+          </button>
         </>
       )}
-      {view === "history" && (
-        <>
-          <Field label="Oefening">
-            <select
-              value={historyId}
-              onChange={(e) => {
-                setHistoryId(e.target.value);
-                setPoint(null);
-              }}
-            >
-              <option value="">Kies een oefening</option>
-              {rows.exercises.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {historyEx && (
-            <>
-              <section className="panel chart">
-                <h2>{historyEx.name}</h2>
-                <p>{metric}</p>
-                {history.length ? (
-                  <>
-                    <svg
-                      viewBox="0 0 600 220"
-                      role="img"
-                      aria-label={`${metric} per trainingsdag`}
-                    >
-                      <line
-                        x1="30"
-                        y1="180"
-                        x2="570"
-                        y2="180"
-                        stroke="var(--line)"
-                      />
-                      <polyline
-                        fill="none"
-                        stroke="var(--accent)"
-                        strokeWidth="3"
-                        points={history
-                          .map(
-                            (p, i) =>
-                              `${40 + i * (520 / Math.max(1, history.length - 1))},${170 - (p.value / Math.max(1, ...history.map((p) => p.value))) * 140}`,
-                          )
-                          .join(" ")}
-                      />
-                      {history.map((p, i) => (
-                        <g
-                          key={p.w.id}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${nlDate(p.w.startedAt)}: ${p.value}. Toon sets`}
-                          onClick={() => setPoint(p.w.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setPoint(p.w.id);
-                            }
-                          }}
-                        >
-                          <circle
-                            cx={
-                              40 + i * (520 / Math.max(1, history.length - 1))
-                            }
-                            cy={
-                              170 -
-                              (p.value /
-                                Math.max(1, ...history.map((p) => p.value))) *
-                                140
-                            }
-                            r="14"
-                            fill="var(--canvas)"
-                            fillOpacity="0"
-                          />
-                          <circle
-                            cx={
-                              40 + i * (520 / Math.max(1, history.length - 1))
-                            }
-                            cy={
-                              170 -
-                              (p.value /
-                                Math.max(1, ...history.map((p) => p.value))) *
-                                140
-                            }
-                            r="5"
-                            fill="var(--accent)"
-                          />
-                          <title>
-                            {nlDate(p.w.startedAt)}: {p.value}
-                          </title>
-                        </g>
-                      ))}
-                      <text x="30" y="207">
-                        {nlDate(history[0].w.startedAt, {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </text>
-                      <text x="570" y="207" textAnchor="end">
-                        {nlDate(history[history.length - 1].w.startedAt, {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </text>
-                    </svg>
-                    <p className="muted">
-                      Tik op een punt om de sets van die dag te bekijken.
-                    </p>
-                  </>
-                ) : (
-                  <Empty>Nog geen afgeronde sets voor deze oefening.</Empty>
-                )}
-              </section>
-              {[...history]
-                .reverse()
-                .filter((p) => !point || p.w.id === point)
-                .map((p) => (
-                  <section className="panel" key={p.w.id}>
-                    <div className="row">
-                      <h2>{nlDate(p.w.startedAt)}</h2>
-                      {point && (
-                        <button onClick={() => setPoint(null)}>
-                          Alle dagen
-                        </button>
-                      )}
-                    </div>
-                    {p.sets.map((s, i) => (
-                      <p key={s.id}>
-                        Set {i + 1} · {performance(s, historyEx)}
-                      </p>
-                    ))}
-                    <button
-                      onClick={() => {
-                        setEditWorkout(p.w.id);
-                        setView("workouts");
-                      }}
-                    >
-                      Training corrigeren
-                    </button>
-                  </section>
-                ))}
-            </>
-          )}
-        </>
+      {deleting && (
+        <Modal
+          title="Huidige workout verwijderen"
+          onClose={() => setDeleting(null)}
+        >
+          <p>Deze lopende training en de ingevulde sets verwijderen?</p>
+          <div className="row wrap">
+            <button onClick={() => setDeleting(null)}>Verder trainen</button>
+            <button className="primary" onClick={() => deleteWorkout(deleting)}>
+              Verwijderen
+            </button>
+          </div>
+        </Modal>
       )}
       {picker && (
         <Modal

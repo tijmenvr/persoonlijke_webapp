@@ -216,7 +216,6 @@ export default function School() {
                       <input
                         ref={taskInput}
                         name="title"
-                        placeholder="Wat wil je doen?"
                         required
                         maxLength={200}
                       />

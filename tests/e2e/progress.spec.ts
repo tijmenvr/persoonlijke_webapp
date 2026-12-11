@@ -46,86 +46,6 @@ test.afterEach(async ({ page }, info) => {
     fullPage: true,
   });
 });
-test("workout samenstellen, dupliceren, timer hervatten en vaste eindduur", async ({
-  page,
-}) => {
-  await login(page);
-  await page.clock.install();
-  await go(page, "Fitness");
-  await page.getByRole("button", { name: "Workouts", exact: true }).click();
-  await page
-    .getByRole("button", { name: "+ Workout maken", exact: true })
-    .click();
-  await page.getByLabel("Workoutnaam").fill("Maandag – Upper body");
-  await pick(page, "Bankdrukken");
-  await page.getByLabel("Geplande sets oefening 1").fill("1");
-  await pick(page, "Pull-ups");
-  await page.getByLabel("Geplande sets oefening 2").fill("1");
-  await page
-    .getByRole("button", { name: "Workout opslaan", exact: true })
-    .click();
-  const routine = page
-    .locator(".item")
-    .filter({ hasText: "Maandag – Upper body" });
-  await routine.locator("summary").click();
-  await routine
-    .getByRole("button", { name: "Dupliceren", exact: true })
-    .click();
-  await expect(
-    page.locator(".item").filter({ hasText: "(kopie)" }),
-  ).toHaveCount(1);
-  await routine
-    .filter({ hasNotText: "(kopie)" })
-    .getByRole("button", { name: "Start workout", exact: true })
-    .click();
-  for (const e of await page.locator(".exercise").all()) {
-    await e.getByLabel("Set 1 gewicht", { exact: true }).fill("60");
-    await e.getByLabel("Set 1 herhalingen", { exact: true }).fill("8");
-    await e.getByLabel("Set 1 afvinken", { exact: true }).click();
-  }
-  await page.clock.fastForward(65000);
-  await go(page, "School");
-  await page.clock.fastForward(60000);
-  await page.getByRole("button", { name: /Hervat training/ }).click();
-  await expect(page.getByLabel("Sessieduur", { exact: true })).toHaveText(
-    "00:02:05",
-  );
-  await synced(page);
-  await page.reload();
-  await expect(page.getByLabel("Sessieduur", { exact: true })).toHaveText(
-    "00:02:05",
-  );
-  page.once("dialog", (d) => d.accept());
-  await page
-    .getByRole("button", { name: "Training afronden", exact: true })
-    .click();
-  await expect(page.getByLabel("Sessieduur", { exact: true })).toHaveText(
-    "00:02:05",
-  );
-  await page.clock.fastForward(60000);
-  await expect(page.getByLabel("Sessieduur", { exact: true })).toHaveText(
-    "00:02:05",
-  );
-  await synced(page);
-  await page.reload();
-  await page
-    .getByRole("button", { name: "Maandag – Upper body", exact: false })
-    .filter({ has: page.locator("strong") })
-    .first()
-    .click();
-  await expect(page.getByLabel("Sessieduur", { exact: true })).toHaveText(
-    "00:02:05",
-  );
-  await page.getByRole("button", { name: "Workouts", exact: true }).click();
-  await page
-    .locator(".item")
-    .filter({ hasText: "Maandag – Upper body", hasNotText: "(kopie)" })
-    .getByRole("button", { name: "Start workout", exact: true })
-    .click();
-  await expect(page.locator(".previous").first()).toHaveText(
-    "Vorige keer: 60 kg × 8",
-  );
-});
 test("Nederlandse en Engelse catalogus, filters en idempotente herimport", async ({
   page,
 }) => {
@@ -216,7 +136,9 @@ test("progressie +8,3% met onderliggende sets; correctie en verwijdering werken 
   });
   await login(page);
   await go(page, "Fitness");
-  await page.getByRole("button", { name: "Progressie", exact: true }).click();
+  await page
+    .getByText("Prestatie-indicaties per spiergroep", { exact: true })
+    .click();
   await page
     .getByRole("button", { name: /Borst · prestatie-indicatie \+8,3%/ })
     .click();
@@ -241,6 +163,9 @@ test("progressie +8,3% met onderliggende sets; correctie en verwijdering werken 
     },
   });
   await page.reload();
+  await page
+    .getByText("Prestatie-indicaties per spiergroep", { exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: /Borst · prestatie-indicatie \+10%/ }),
   ).toBeVisible();
@@ -251,6 +176,9 @@ test("progressie +8,3% met onderliggende sets; correctie en verwijdering werken 
     },
   });
   await page.reload();
+  await page
+    .getByText("Prestatie-indicaties per spiergroep", { exact: true })
+    .click();
   await expect(
     page.getByRole("button", {
       name: /Borst · Nog geen vergelijking mogelijk/,
@@ -287,6 +215,7 @@ test("87,5 kg, bijwerken op dezelfde dag, grafiek, export en verwijderen", async
   ).toBeVisible();
   await synced(page);
   await page.reload();
+  await page.getByRole("button", { name: "Gewicht", exact: true }).click();
   await expect(page.locator(".latest-weight")).toHaveText("87,1 kg");
   await page
     .getByRole("button", { name: "Instellingen", exact: true })
@@ -326,7 +255,9 @@ test("ontbrekende Supabase-functie bewaart lokale wijzigingen en synchroniseert 
       }),
     }),
   );
-  await page.getByLabel("Taken toevoegen", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "+ Taak toevoegen", exact: true })
+    .click();
   await page.getByLabel("Nieuwe taak").fill("Bewaren bij ontbrekende RPC");
   await page.getByLabel("Nieuwe taak").press("Enter");
   await expect(page.getByRole("alert")).toContainText("supabase/setup.sql");

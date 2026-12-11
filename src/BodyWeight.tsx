@@ -4,15 +4,18 @@ import type { Row } from "./domain";
 import { useStore } from "./store";
 import { Delete, Field, Form, Modal, text } from "./ui";
 export default function BodyWeight() {
-  const { rows, save, remove } = useStore();
+  const { rows, save, remove, error } = useStore();
   const [edit, setEdit] = useState<Row<"body_weights"> | null | undefined>(),
     [days, setDays] = useState("28"),
+    [showAll, setShowAll] = useState(false),
     [point, setPoint] = useState("");
   const all = [...rows.body_weights].sort((a, b) =>
     a.date.localeCompare(b.date),
   );
   const cutoff = new Date(today() + "T12:00:00Z");
-  cutoff.setUTCDate(cutoff.getUTCDate() - Number(days) + 1);
+  cutoff.setUTCDate(
+    cutoff.getUTCDate() - (days === "all" ? 28 : Number(days)) + 1,
+  );
   const start = cutoff.toISOString().slice(0, 10),
     list = all.filter((w) => days === "all" || w.date >= start),
     last = all.at(-1),
@@ -31,76 +34,120 @@ export default function BodyWeight() {
   const y = (kg: number) => 170 - ((kg - min) / (max - min)) * 130;
   return (
     <>
+      {error && (
+        <p role="alert">
+          Gewichtsmetingen ophalen mislukt. Je lokaal bewaarde metingen blijven
+          zichtbaar.{" "}
+          <button
+            onClick={() => window.dispatchEvent(new Event("progress-sync"))}
+          >
+            Opnieuw proberen
+          </button>
+        </p>
+      )}
       <div className="row group-head">
         <h2>Lichaamsgewicht</h2>
         <button onClick={() => setEdit(null)}>+ Meting</button>
       </div>
-      <p className="latest-weight">
-        {last ? `${number(last.kg)} kg` : "Nog geen meting"}
-      </p>
-      {last && <p>Laatste meting · {nlDate(last.date)}</p>}
-      <Field label="Periode">
-        <select
-          value={days}
-          onChange={(e) => {
-            setDays(e.target.value);
+      {showAll && (
+        <button
+          className="link"
+          onClick={() => {
+            setShowAll(false);
+            setDays("28");
             setPoint("");
           }}
         >
-          <option value="28">Laatste 4 weken</option>
-          <option value="90">Laatste 3 maanden</option>
-          <option value="all">Alle metingen</option>
-        </select>
-      </Field>
-      {list.length > 0 && (
+          Terug naar gewichtsoverzicht
+        </button>
+      )}
+      {!showAll && (
         <>
-          <p>
-            Verandering: {number(Math.round((end!.kg - first.kg) * 10) / 10)} kg
-            · {nlDate(first.date)} – {nlDate(end!.date)}
+          <p className="latest-weight">
+            {last ? `${number(last.kg)} kg` : "Nog geen meting"}
           </p>
-          <svg
-            className="weight-chart"
-            viewBox="0 0 600 220"
-            role="img"
-            aria-label="Lichaamsgewicht in kilogram"
-          >
-            <line x1="40" x2="560" y1="180" y2="180" stroke="var(--line)" />
-            {list.map((w) => (
-              <g
-                key={w.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`${nlDate(w.date)}: ${number(w.kg)} kg`}
-                onClick={() => setPoint(w.id)}
-                onKeyDown={(e) => {
-                  if (["Enter", " "].includes(e.key)) {
-                    e.preventDefault();
-                    setPoint(w.id);
-                  }
-                }}
+          {last && <p>Laatste meting · {nlDate(last.date)}</p>}
+          <Field label="Periode">
+            <select
+              value={days}
+              onChange={(e) => {
+                setDays(e.target.value);
+                if (e.target.value === "all") setShowAll(true);
+                setPoint("");
+              }}
+            >
+              <option value="28">Laatste 4 weken</option>
+              <option value="90">Laatste 3 maanden</option>
+              <option value="all">Alle metingen</option>
+            </select>
+          </Field>
+          {list.length > 0 && (
+            <>
+              <p>
+                Verandering:{" "}
+                {number(Math.round((end!.kg - first.kg) * 10) / 10)} kg ·{" "}
+                {nlDate(first.date)} – {nlDate(end!.date)}
+              </p>
+              <svg
+                className="weight-chart"
+                viewBox="0 0 600 220"
+                role="img"
+                aria-label="Lichaamsgewicht in kilogram"
               >
-                <circle cx={x(w.date)} cy={y(w.kg)} r="18" fill="transparent" />
-                <circle
-                  cx={x(w.date)}
-                  cy={y(w.kg)}
-                  r="5"
-                  fill="var(--accent)"
-                />
-                <title>
-                  {w.date}: {w.kg} kg
-                </title>
-              </g>
-            ))}
-            <text x="40" y="210">
-              {nlDate(first.date)}
-            </text>
-            <text x="560" y="210" textAnchor="end">
-              {nlDate(end!.date)}
-            </text>
-          </svg>
-          <p className="muted">
-            Tik op een meetpunt. Dagen zonder meting blijven leeg.
-          </p>
+                <line x1="40" x2="560" y1="180" y2="180" stroke="var(--line)" />
+                {list.map((w) => (
+                  <g
+                    key={w.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${nlDate(w.date)}: ${number(w.kg)} kg`}
+                    onClick={() => setPoint(w.id)}
+                    onKeyDown={(e) => {
+                      if (["Enter", " "].includes(e.key)) {
+                        e.preventDefault();
+                        setPoint(w.id);
+                      }
+                    }}
+                  >
+                    <circle
+                      cx={x(w.date)}
+                      cy={y(w.kg)}
+                      r="18"
+                      fill="transparent"
+                    />
+                    <circle
+                      cx={x(w.date)}
+                      cy={y(w.kg)}
+                      r="5"
+                      fill="var(--accent)"
+                    />
+                    <title>
+                      {w.date}: {w.kg} kg
+                    </title>
+                  </g>
+                ))}
+                <text x="40" y="210">
+                  {nlDate(first.date)}
+                </text>
+                <text x="560" y="210" textAnchor="end">
+                  {nlDate(end!.date)}
+                </text>
+              </svg>
+              <p className="muted">
+                Tik op een meetpunt. Dagen zonder meting blijven leeg.
+              </p>
+            </>
+          )}
+          <button
+            className="link"
+            onClick={() => {
+              setDays("all");
+              setShowAll(true);
+              setPoint("");
+            }}
+          >
+            Alle metingen
+          </button>
         </>
       )}
       {point && (
@@ -109,7 +156,9 @@ export default function BodyWeight() {
           {number(rows.body_weights.find((w) => w.id === point)!.kg)} kg
         </p>
       )}
+      {showAll && <h2>Alle metingen</h2>}
       <section aria-label="Gewichtsgeschiedenis">
+        {all.length === 0 && <p>Nog geen metingen</p>}
         {[...list].reverse().map((w) => (
           <article className="item" key={w.id}>
             <button className="link grow align-left" onClick={() => setEdit(w)}>
@@ -168,7 +217,6 @@ export default function BodyWeight() {
                 inputMode="decimal"
                 required
                 defaultValue={edit ? String(edit.kg).replace(".", ",") : ""}
-                placeholder="87,5"
               />
             </Field>
             <button className="primary">Opslaan</button>

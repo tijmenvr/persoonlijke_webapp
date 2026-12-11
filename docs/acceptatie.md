@@ -40,3 +40,24 @@ Op 11 december 2026 retourneerden de publiek geauthenticeerde Data API-controles
 `supabase/setup.sql` bundelt de bestaande migraties voor een leeg project, met één transactie, een herinstallatiebeveiliging en een schema-cacheverversing. Het bestand is lokaal getest; uitvoering op Supabase blijft bij de eigenaar. De app toont bij `PGRST202`/`PGRST205` concrete instructies en bewaart de wachtrij.
 
 Aanvullend: 28 unit-/SQL-tests en de build slagen. De herstelroute wordt afzonderlijk op desktop en 360 px getest: schrijven met ontbrekende RPC, herladen met dezelfde lokale taak/wachtrij, vervolgens exact één keer synchroniseren na API-herstel.
+
+## Mobiele agenda en twee thema’s — 11 december 2026
+
+Fitness heeft nu precies drie navigatieopties: Agenda, Trainingen en Gewicht. De agenda toont afgeronde sessies op hun startdag in Europe/Amsterdam. Workoutschema’s blijven afzonderlijke records; eerdere sessies worden niet gewijzigd. Deze update vereist geen nieuwe migratie en wijzigt geen productiegegevens.
+
+De fout bij Gewicht → Periode → Alle metingen is vóór de wijziging gereproduceerd in Chrome op 360 px: `RangeError: Invalid time value`, ook met een lege `body_weights`-lijst. Oorzaak: `Number('all')` werd afgetrokken van een datum; het resultaat werd daarna met `toISOString()` geformatteerd. De keuze voor alle records is nu gescheiden van die datumberekening. De volledige lijst biedt een terugknop, lege melding en opnieuw proberen bij een ophaalfout.
+
+Nieuwe browsercontroles draaien op 1440 × 1000 en 360 × 800:
+
+- Donker en licht op alle vier secties, juiste achtergrond/tekst/color-scheme, voorkeur na herladen, toetsenbordfocus.
+- Eerdere maand, twee sessies op één dag, 23:45-start met einde na middernacht, gelogde sets, horizontale swipe, verticale beweging zonder maandwissel, Vandaag.
+- Opgeslagen upper-body-workout starten met de juiste oefeningen/sets, 65 seconden verstreken tijd, thema wisselen met behoud van invoer, herladen/hervatten, afronden met vaste duur en één agenda-item.
+- Verwijderen annuleren/bevestigen, offline setwijziging in de wachtrij, synchroniseren/herladen zonder terugkeer van de sessie; schema en eerdere training blijven aanwezig.
+- Alle metingen met nul, één en drie bestaande records, een oude datum uit 2025, Nederlandse komma-invoer, nieuwste eerst, terugnavigatie; gegevens blijven aanwezig na een tijdelijke API-fout en Opnieuw proberen.
+- Toevoegen onder beide taakgroepen, afvinken/herladen/heropenen/verwijderen; lege zoek-/invoervelden zonder placeholders. Bestaande boeken- en Schoolroutes blijven onderdeel van de regressiesuite.
+
+De kleurrollen, tekstcontrast (minimaal 4,5:1), noodzakelijke invoerranden (minimaal 3:1), zwarte tekst op oranje knoppen en voorkeur vóór het laden van de stylesheet zijn met unitcontroles geverifieerd. De voorkeur staat uitsluitend op het apparaat; accountgegevens worden niet omgezet.
+
+Visueel bekeken: [donkere mobiele agenda](screenshots/fitness-agenda-dark-360.png) en [lichte mobiele agenda](screenshots/fitness-agenda-light-360.png), dezelfde dag en tijdelijke testgegevens. Geen horizontale overflow in de geteste schermen. Fysieke telefoonvergrendeling en een hardwaretoetsenbord op iOS/Android zijn niet nagebootst; klokverspringing, navigeren en herladen wel.
+
+Definitieve controle voor deze update: **54 browsertests geslaagd** (27 routes op beide breedtes), **28 unit-/SQL-tests geslaagd**, `npm run build` en `git diff --check` geslaagd. Testdata is lokaal en tijdelijk; er zijn in deze update geen productiemigraties uitgevoerd.
