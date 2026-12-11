@@ -100,6 +100,7 @@ async function theme(p: Page, name: string) {
 async function start(p: Page) {
   await go(p, "Fitness");
   await p.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await p.getByRole("button", { name: "Kracht", exact: true }).click();
   await p.getByRole("button", { name: "Start", exact: true }).click();
 }
 test.beforeEach(async ({ request, page }) => {
@@ -253,6 +254,7 @@ test("mobiele update: lopende sessie verwijderen met wachtende wijzigingen", asy
     .getByLabel("Set 1 gewicht", { exact: true })
     .fill("67,5");
   await page.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
   await page
     .getByRole("button", { name: "Hervat huidige workout", exact: true })
     .click();
@@ -282,6 +284,7 @@ test("mobiele update: lopende sessie verwijderen met wachtende wijzigingen", asy
   ).toHaveCount(0);
   await expect(page.locator(".agenda-session")).toHaveCount(1);
   await page.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
   await expect(
     page.getByText("Maandag – Upper body", { exact: true }),
   ).toBeVisible();
@@ -297,14 +300,16 @@ for (const count of [0, 1, 3])
     await login(page);
     await go(page, "Fitness");
     await page.getByRole("button", { name: "Gewicht", exact: true }).click();
-    await page.getByLabel("Periode", { exact: true }).selectOption("all");
+    await page
+      .getByRole("button", { name: "Alle metingen", exact: true })
+      .click();
     await expect(
       page.getByRole("heading", { name: "Alle metingen", exact: true }),
     ).toBeVisible();
     await expect(
       page
         .getByRole("region", { name: "Gewichtsgeschiedenis" })
-        .locator(".item"),
+        .locator(".open-row"),
     ).toHaveCount(count);
     if (!count)
       await expect(
@@ -314,7 +319,7 @@ for (const count of [0, 1, 3])
       await expect(
         page
           .getByRole("region", { name: "Gewichtsgeschiedenis" })
-          .locator(".item")
+          .locator(".open-row")
           .first(),
       ).toContainText("87,2 kg");
     await page
@@ -361,6 +366,7 @@ test("mobiele update: onderste taakregels en lege velden", async ({
   }
   await go(page, "Fitness");
   await page.getByRole("button", { name: "Trainingen", exact: true }).click();
+  await page.getByRole("button", { name: "Kracht", exact: true }).click();
   await page
     .getByRole("button", { name: "Workout maken", exact: true })
     .click();
@@ -391,7 +397,9 @@ test("mobiele update: ophalen mislukt behoudt metingen en Opnieuw proberen herst
     .getByRole("button", { name: "Alle metingen", exact: true })
     .click();
   await expect(
-    page.getByRole("region", { name: "Gewichtsgeschiedenis" }).locator(".item"),
+    page
+      .getByRole("region", { name: "Gewichtsgeschiedenis" })
+      .locator(".open-row"),
   ).toHaveCount(3);
   await expect(
     page.getByText("Gewichtsmetingen ophalen mislukt.", { exact: false }),
@@ -405,6 +413,8 @@ test("mobiele update: ophalen mislukt behoudt metingen en Opnieuw proberen herst
     page.getByRole("button", { name: "Opnieuw proberen", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Gewichtsgeschiedenis" }).locator(".item"),
+    page
+      .getByRole("region", { name: "Gewichtsgeschiedenis" })
+      .locator(".open-row"),
   ).toHaveCount(3);
 });

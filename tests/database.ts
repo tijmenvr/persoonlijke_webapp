@@ -47,6 +47,16 @@ export async function createDatabase(
         "utf8",
       ),
     );
+  if (!initialOnly)
+    await db.exec(
+      await readFile(
+        new URL(
+          "../supabase/migrations/202612110003_sports_notes_ideas.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
   return db;
 }
 export async function asUser(db: PGlite, user = userA) {

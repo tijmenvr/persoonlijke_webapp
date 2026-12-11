@@ -79,6 +79,12 @@ Instellingen bevat JSON-export/import van alle twaalf tabelsoorten, inclusief li
 
 ## Git, previews en publicatie
 
+De update met sporttypen, meetnotities en Updates staat op de featurebranch. Start de geïsoleerde lokale preview met `npm run preview:local` en open **http://127.0.0.1:5194/fitness**. Je kunt kiezen voor **Lokaal verdergaan**, of de tijdelijke voorbeelden bekijken met `anna@example.invalid` / `test-password-123`. De preview gebruikt uitsluitend een lokale PostgreSQL-testengine en gesimuleerde aanmelding; er is geen verbinding met productie. Stoppen wist de testdatabase; lokale browsergegevens blijven op dit apparaat staan. Stop de preview voordat je browsertests draait: beide gebruiken testpoort 54329.
+
+Voor deze update moet later, na expliciet akkoord, **202612110003_sports_notes_ideas.sql** worden uitgevoerd, ná de drie voorgaande migraties en vóór de frontend-update. De migratie bewaart bestaande records, accepteert legacy krachttrainingen zonder sporttype, voegt privé ideeën en gewichtsnotities toe en bewaart Cardio/HYROX als sessiesnapshots. Een verwijderregistratie voorkomt dat oude offline wijzigingen een verwijderde uitvoering opnieuw aanmaken; een import met dezelfde verwijderde training-ID herstelt die uitvoering daarom ook niet. Een eigen herbruikbaar schema blijft behouden. Deze migratie is alleen lokaal getest en nog niet op productie toegepast. Gebruik voor bestaande installaties nooit opnieuw `setup.sql`.
+
+HYROX bevat de zestien door de gebruiker opgegeven stappen en doelen; er worden geen officiële divisiegewichten aangeboden. Trainingsgewichten zijn vrij in te vullen. Cardio-afstand is optioneel; tempo wordt uitsluitend met een positieve afstand en verstreken tijd berekend. Notities van een gewichtsmeting staan alleen achter het grafiekpunt. **Updates** opent vanuit Instellingen; de primaire onderbalk behoudt vier onderdelen.
+
 Repository: https://github.com/tijmenvr/persoonlijke_webapp. Gebruik de bestaande `feature/progressie-app`; behoud conventionele commits (`feat: ...`). Geen automatische merge of productiedeploy. Nieuwe migraties krijgen nieuwe bestanden; wijzig toegepaste migraties niet.
 
 De bestaande Netlify-afspraken blijven gelden: productiebranch `main`, build `npm run build`, uitvoermap `dist`, SPA-rewrite via `netlify.toml`. Deploy Previews moeten een **afzonderlijk Supabase-testproject** gebruiken met `PREVIEW_SUPABASE_URL` en `PREVIEW_SUPABASE_PUBLISHABLE_KEY`. Een ontbrekend of met productie identiek previewproject blokkeert de build; er is geen terugval op productie. `VITE_APP_URL` wordt op Netlify afgeleid van `URL`/`DEPLOY_PRIME_URL`. Productie gebruikt `VITE_SUPABASE_URL` en `VITE_SUPABASE_PUBLISHABLE_KEY` van het hierboven genoemde persoonlijke project.
@@ -87,7 +93,7 @@ Een previewlink is beschikbaar zodra Netlify voor de repository is gekoppeld en 
 
 ## Fout: functie of tabel ontbreekt in de schema-cache
 
-Bij `PGRST202` of `PGRST205` zijn de benodigde functies/tabellen nog niet beschikbaar via de Data API. Controleer het juiste project. Voor een **leeg project** kun je nu één bestand volledig uitvoeren in de SQL Editor: `supabase/setup.sql`. Dit bundelt beide migraties in één transactie en ververst daarna de API-cache. Het weigert herinstallatie als de basistabellen al bestaan, zodat bestaande gegevens niet worden overschreven. Opnieuw genereren: `node scripts/prepare-supabase.mjs`.
+Bij `PGRST202` of `PGRST205` zijn de benodigde functies/tabellen nog niet beschikbaar via de Data API. Controleer het juiste project. Voor een **leeg project** kun je nu één bestand volledig uitvoeren in de SQL Editor: `supabase/setup.sql`. Dit bundelt alle migraties in één transactie en ververst daarna de API-cache. Het weigert herinstallatie als de basistabellen al bestaan, zodat bestaande gegevens niet worden overschreven. Opnieuw genereren: `node scripts/prepare-supabase.mjs`.
 
 Zijn de tabellen al aangemaakt? Probeer eerst:
 

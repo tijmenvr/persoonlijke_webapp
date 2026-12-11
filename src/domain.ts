@@ -7,6 +7,52 @@ const title = z.string().trim().min(1).max(200);
 const date = z.iso.date();
 const num = z.number().finite().min(0).max(1000000);
 const base = { id: uuid };
+export const sports = ["strength", "cardio", "hyrox"] as const;
+export const cardioActivities = [
+  "run",
+  "treadmill",
+  "cycle",
+  "bike",
+  "row",
+  "ski",
+  "elliptical",
+  "stairs",
+  "walk",
+] as const;
+export const stationActivities = [
+  "ski",
+  "sled_push",
+  "sled_pull",
+  "burpees",
+  "row",
+  "carry",
+  "lunges",
+  "wall_balls",
+] as const;
+export const blockSchema = z
+  .strictObject({
+    id: uuid,
+    activity: z.enum(["run", ...stationActivities]),
+    target: num.positive(),
+    unit: z.enum(["m", "reps"]),
+    weight: num.nullable(),
+  })
+  .refine(
+    (b) => b.unit === (b.activity === "wall_balls" ? "reps" : "m"),
+    "Controleer de eenheid van het onderdeel.",
+  );
+export const splitSchema = blockSchema.safeExtend({
+  startedAt: z.iso.datetime().nullable(),
+  endedAt: z.iso.datetime().nullable(),
+  actual: num.nullable(),
+});
+const sportFields = {
+  sport: z.enum(sports).optional(),
+  activity: z.enum(cardioActivities).optional(),
+  distanceKm: num.positive().nullable().optional(),
+};
+export const sportOf = (r: { sport?: (typeof sports)[number] }) =>
+  r.sport || "strength";
 export const exerciseTypes = [
   "weight_reps",
   "reps",
@@ -26,6 +72,13 @@ export const schemas = {
     ...base,
     date,
     kg: z.number().finite().positive().max(1000),
+    note: z.string().max(50000).optional(),
+  }),
+  ideas: z.strictObject({
+    ...base,
+    title,
+    details: z.string().max(50000),
+    done: z.boolean(),
   }),
   goals: z.strictObject({
     ...base,
@@ -47,6 +100,8 @@ export const schemas = {
   routines: z.strictObject({
     ...base,
     name: title,
+    ...sportFields,
+    steps: z.array(blockSchema).min(1).max(100).optional(),
     items: z
       .array(
         z.strictObject({
@@ -60,6 +115,8 @@ export const schemas = {
     .strictObject({
       ...base,
       name: title,
+      ...sportFields,
+      steps: z.array(splitSchema).min(1).max(100).optional(),
       startedAt: z.iso.datetime(),
       endedAt: z.iso.datetime().nullable(),
       routineId: uuid.nullable(),
@@ -222,6 +279,8 @@ export function validateRelations(rows: Rows) {
       throw Error("Taakperiode moet op de eerste dag beginnen.");
   if (rows.workouts.filter((w) => !w.endedAt).length > 1)
     throw Error("Er mag maar één actieve training zijn.");
+  for (const r of rows.routines) validateSport(r);
+  for (const r of rows.workouts) validateSport(r);
   for (const r of rows.routines)
     for (const e of r.items)
       if (!has("exercises", e.exerciseId))
@@ -263,6 +322,44 @@ export function validateRelations(rows: Rows) {
     )
       throw Error("Taak en deadline moeten bij hetzelfde vak horen.");
 }
+function validateSport(r: Row<"routines"> | Row<"workouts">) {
+  const sport = sportOf(r);
+  if (
+    (sport === "cardio" && !r.activity) ||
+    (sport !== "cardio" &&
+      (r.activity !== undefined || r.distanceKm !== undefined)) ||
+    (sport === "hyrox" && !r.steps?.length) ||
+    (sport !== "hyrox" && r.steps !== undefined) ||
+    (sport !== "strength" && "items" in r && r.items.length)
+  )
+    throw Error("Controleer het sporttype en de onderdelen.");
+  if (r.steps && new Set(r.steps.map((s) => s.id)).size !== r.steps.length)
+    throw Error("Dubbele onderdelen.");
+  if (sport === "hyrox" && "startedAt" in r) {
+    let cursor = r.startedAt,
+      pending = false;
+    for (const s of r.steps || []) {
+      if (!("startedAt" in s)) throw Error("Onderdeel mist tijden.");
+      if (pending) {
+        if (s.startedAt || s.endedAt)
+          throw Error("Onderdelen moeten op volgorde staan.");
+      } else {
+        if (
+          s.startedAt !== cursor ||
+          (s.endedAt && Date.parse(s.endedAt) < Date.parse(cursor))
+        )
+          throw Error("Ongeldige tussentijd.");
+        if (s.endedAt) cursor = s.endedAt;
+        else pending = true;
+      }
+    }
+    if (
+      (r.endedAt && (pending || cursor !== r.endedAt)) ||
+      (!r.endedAt && !pending)
+    )
+      throw Error("Controleer de eindtijd van de training.");
+  }
+}
 export const MAX_BACKUP_ROWS = 20000;
 export function parseBackup(value: unknown): Rows {
   const data = (value as { data?: Record<string, unknown> })?.data;
@@ -285,7 +382,7 @@ export function parseBackup(value: unknown): Rows {
           Object.fromEntries(
             kinds.map((k) => [
               k,
-              k === "body_weights"
+              k === "body_weights" || k === "ideas"
                 ? z.array(schemas[k]).max(MAX_BACKUP_ROWS).default([])
                 : z.array(schemas[k]).max(MAX_BACKUP_ROWS),
             ]),

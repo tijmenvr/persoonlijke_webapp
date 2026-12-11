@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { id, nlDate, today } from "./domain";
+import { ChevronRight } from "lucide-react";
+import { id, today } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
-import { Delete, Field, Form, Menu, Modal, text } from "./ui";
+import { Delete, Field, Form, Modal, text } from "./ui";
 const lists = {
   wish: "Wil ik lezen",
   reading: "Aan het lezen",
@@ -51,87 +52,83 @@ export default function Books() {
                 </button>
               </div>
               {(expanded.includes(status) ? books : books.slice(0, 4)).map(
-                (b) => (
-                  <article className="book item" key={b.id}>
-                    <div className="grow">
-                      <div className="row">
-                        <h2>{b.title}</h2>
-                        <Menu>
-                          <button onClick={() => setEdit(b)}>Bewerken</button>
-                          {b.status !== "wish" && (
-                            <button
-                              onClick={() =>
+                (b) =>
+                  b.status === "read" ? (
+                    <button
+                      className="open-row row-main read-book"
+                      key={b.id}
+                      onClick={() => setEdit(b)}
+                    >
+                      <span>{b.title}</span>
+                      <ChevronRight size={18} />
+                    </button>
+                  ) : (
+                    <article className="book book-row" key={b.id}>
+                      <div className="grow">
+                        <button className="row-main" onClick={() => setEdit(b)}>
+                          <span>
+                            <strong>{b.title}</strong>
+                            {b.author && <small>{b.author}</small>}
+                          </span>
+                          <ChevronRight size={18} />
+                        </button>
+                        {b.status === "wish" && (
+                          <button
+                            className="secondary"
+                            onClick={() =>
+                              save("books", { ...b, status: "reading" })
+                            }
+                          >
+                            Start met lezen
+                          </button>
+                        )}
+                        {b.status === "reading" && (
+                          <>
+                            <p className="book-progress">
+                              {b.pages
+                                ? `${b.page} van ${b.pages} pagina’s · ${Math.round((b.page / b.pages) * 100)}%`
+                                : `Pagina ${b.page}`}
+                            </p>
+                            {b.pages && (
+                              <progress value={b.page} max={b.pages} />
+                            )}
+                            <Form
+                              onSubmit={(f) =>
                                 save("books", {
                                   ...b,
-                                  status:
-                                    b.status === "read" ? "reading" : "wish",
-                                  readDate: null,
+                                  page: Number(text(f, "page")),
                                 })
                               }
                             >
-                              Status terugdraaien
+                              <div className="inline-form">
+                                <Field label="Huidige pagina">
+                                  <input
+                                    name="page"
+                                    aria-label={`Huidige pagina ${b.title}`}
+                                    type="number"
+                                    min="0"
+                                    max={b.pages ?? 1000000}
+                                    step="1"
+                                    defaultValue={b.page}
+                                    required
+                                  />
+                                </Field>
+                                <button className="secondary">
+                                  Pagina bijwerken
+                                </button>
+                              </div>
+                            </Form>
+                            <button
+                              className="link"
+                              onClick={() => setFinish(b)}
+                            >
+                              Markeer als gelezen
                             </button>
-                          )}
-                          <Delete onClick={() => remove("books", b.id)} />
-                        </Menu>
+                          </>
+                        )}
                       </div>
-                      {b.author && <p>{b.author}</p>}
-                      {b.note && <p className="note-preview">{b.note}</p>}
-                      {b.status === "wish" && (
-                        <button
-                          className="secondary"
-                          onClick={() =>
-                            save("books", { ...b, status: "reading" })
-                          }
-                        >
-                          Start met lezen
-                        </button>
-                      )}
-                      {b.status === "reading" && (
-                        <>
-                          <p className="book-progress">
-                            {b.pages
-                              ? `${b.page} van ${b.pages} pagina’s · ${Math.round((b.page / b.pages) * 100)}%`
-                              : `Pagina ${b.page}`}
-                          </p>
-                          {b.pages && <progress value={b.page} max={b.pages} />}
-                          <Form
-                            onSubmit={(f) =>
-                              save("books", {
-                                ...b,
-                                page: Number(text(f, "page")),
-                              })
-                            }
-                          >
-                            <div className="inline-form">
-                              <Field label="Huidige pagina">
-                                <input
-                                  name="page"
-                                  aria-label={`Huidige pagina ${b.title}`}
-                                  type="number"
-                                  min="0"
-                                  max={b.pages ?? 1000000}
-                                  step="1"
-                                  defaultValue={b.page}
-                                  required
-                                />
-                              </Field>
-                              <button className="secondary">
-                                Pagina bijwerken
-                              </button>
-                            </div>
-                          </Form>
-                          <button className="link" onClick={() => setFinish(b)}>
-                            Markeer als gelezen
-                          </button>
-                        </>
-                      )}
-                      {b.status === "read" && (
-                        <p className="tag">Gelezen op {nlDate(b.readDate!)}</p>
-                      )}
-                    </div>
-                  </article>
-                ),
+                    </article>
+                  ),
               )}
               {books.length > 4 && (
                 <button
@@ -155,7 +152,7 @@ export default function Books() {
       </div>
       {edit !== undefined && (
         <Modal
-          title={edit ? "Boek bewerken" : "Nieuw boek"}
+          title={edit ? edit.title : "Nieuw boek"}
           onClose={() => setEdit(undefined)}
         >
           <Form
@@ -217,6 +214,28 @@ export default function Books() {
             </Field>
             <button className="primary">Opslaan</button>
           </Form>
+          {edit && (
+            <div className="row wrap">
+              <button
+                onClick={() => {
+                  save("books", {
+                    ...edit,
+                    status: edit.status === "read" ? "reading" : "wish",
+                    readDate: null,
+                  });
+                  setEdit(undefined);
+                }}
+              >
+                Status terugdraaien
+              </button>
+              <Delete
+                onClick={() => {
+                  remove("books", edit.id);
+                  setEdit(undefined);
+                }}
+              />
+            </div>
+          )}
         </Modal>
       )}
       {finish && (

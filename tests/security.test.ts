@@ -58,6 +58,9 @@ it("eigen CRUD slaagt, B en anoniem krijgen geen A-data of schrijfrechten op A, 
       },
     ];
     r.workouts = [w];
+    r.ideas = [
+      { id: id(), title: "Idee van A", details: "Privé", done: false },
+    ];
     r.workout_exercises = [we];
     r.sets = [
       {
