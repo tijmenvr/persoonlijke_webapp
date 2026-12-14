@@ -2420,3 +2420,18 @@ main > * { animation: rise 0.25s ease; }
 .book-line, .place { position: relative; }
 .menu > div { border: 0; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
 @media (hover: hover) and (pointer: fine) { .task-group .sortable-content { cursor: grab; } .sortable-item.dragging .sortable-content { cursor: grabbing; } }
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #000;
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.bank-card .row { align-items: center; gap: 8px; }
+.bank-card .grow { display: flex; flex-direction: column; gap: 2px; }
+.bank-card .primary { display: inline-flex; align-items: center; gap: 6px; }

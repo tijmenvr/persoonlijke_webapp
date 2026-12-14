@@ -33,6 +33,17 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          // .mjs-assets (pdf-worker) als .js uitleveren: elke host stuurt dan het juiste MIME-type.
+          assetFileNames: (info: { names?: string[] }) =>
+            info.names?.[0]?.endsWith(".mjs")
+              ? "assets/[name]-[hash].js"
+              : "assets/[name]-[hash][extname]",
+        },
+      },
+    },
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url),
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(key),

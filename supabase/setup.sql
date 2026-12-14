@@ -7,7 +7,7 @@ begin;
 do $check$
 begin
  if to_regclass('public.goals') is not null then
-  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612140001_finance_bucketlist_books.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
+  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612150002_bank_grants.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
  end if;
 end $check$;
 
@@ -749,6 +749,38 @@ end $$;
 revoke all on function public.get_progress(),public.apply_changes(jsonb),public.valid_record(text,jsonb) from public,anon,authenticated;
 grant execute on function public.get_progress(),public.apply_changes(jsonb),public.valid_record(text,jsonb) to authenticated;
 notify pgrst,'reload schema';
+
+-- Bron: supabase/migrations/202612150001_bank_link.sql
+-- Bankkoppeling (Enable Banking, alleen leestoegang). Alleen de server-side Edge Function
+-- (service role) leest of schrijft deze tabellen: RLS aan, geen policies, geen grants.
+create table if not exists public.bank_states (
+ state text primary key check (state ~ '^eb-[0-9a-f-]{36}$'),
+ user_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ used boolean not null default false
+);
+create table if not exists public.bank_links (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ env text not null check (env in ('sandbox','production')),
+ session_id text not null,
+ account_uid text not null,
+ psu_headers text[] not null default '{}',
+ valid_until timestamptz,
+ last_sync timestamptz,
+ created_at timestamptz not null default now()
+);
+alter table public.bank_states enable row level security;
+alter table public.bank_links enable row level security;
+revoke all on public.bank_states, public.bank_links from public, anon, authenticated;
+
+-- Bron: supabase/migrations/202612150002_bank_grants.sql
+-- Alleen de server-side Edge Function (service_role) mag de banktabellen lezen/schrijven.
+do $g$
+begin
+ if exists (select 1 from pg_roles where rolname = 'service_role') then
+  grant select, insert, update, delete on public.bank_states, public.bank_links to service_role;
+ end if;
+end $g$;
 
 -- Laat de Data API de nieuwe functies en tabellen herkennen.
 notify pgrst, 'reload schema';
