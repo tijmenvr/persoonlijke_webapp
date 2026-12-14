@@ -82,7 +82,9 @@ export function DataProvider({
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const busy = useRef(false),
-    alive = useRef(true);
+    alive = useRef(true),
+    failures = useRef(0),
+    retry = useRef<ReturnType<typeof setTimeout>>(undefined);
   const controller = useRef(new AbortController());
   function clearAccountCache() {
     localStorage.removeItem(cacheKey);
@@ -152,6 +154,7 @@ export function DataProvider({
       );
       persist({ rows: overlay(remote, remaining), pending: remaining });
       succeeded = true;
+      failures.current = 0;
       setStatus(remaining.length ? "Lokaal bewaard" : "Gesynchroniseerd");
       setError("");
       if (!remaining.length && missingCatalog(remote.exercises).length)
@@ -165,7 +168,25 @@ export function DataProvider({
     } catch (e) {
       if (alive.current) {
         setStatus("Lokaal bewaard · synchronisatie mislukt");
-        setError(syncErrorMessage(e));
+        // Netwerkfouten worden stil opnieuw geprobeerd; alleen bij een sessie-,
+        // schema- of herhaalde serverfout moet de gebruiker iets doen.
+        const err = e as { name?: string; code?: string; message?: string };
+        const network =
+          !navigator.onLine ||
+          err?.name === "AbortError" ||
+          e instanceof TypeError ||
+          /fetch|network|load failed/i.test(err?.message || "");
+        const session = /sessie/i.test(err?.message || "");
+        // Ontbrekend schema vraagt direct actie van de eigenaar.
+        const schema = err?.code === "PGRST202" || err?.code === "PGRST205";
+        failures.current++;
+        if (session || schema || (!network && failures.current >= 3))
+          setError(session ? err.message! : syncErrorMessage(e));
+        clearTimeout(retry.current);
+        retry.current = setTimeout(
+          () => void sync(),
+          Math.min(60000, 2000 * 2 ** Math.min(failures.current, 5)),
+        );
       }
     } finally {
       busy.current = false;
@@ -272,6 +293,7 @@ export function DataProvider({
       controller.current.abort();
       subscription?.unsubscribe();
       clearInterval(interval);
+      clearTimeout(retry.current);
       window.removeEventListener("online", run);
       window.removeEventListener("focus", run);
       window.removeEventListener("progress-sync", run);
@@ -311,13 +333,7 @@ export function DataProvider({
       value={{
         rows,
         save,
-        remove: (kind, id) => {
-          batch([{ kind, id, data: null }]);
-          setFeedback(
-            "Verwijderd · " +
-              (demo ? "lokaal bewaard" : "wacht op synchronisatie"),
-          );
-        },
+        remove: (kind, id) => batch([{ kind, id, data: null }]),
         batch,
         importRows,
         status,

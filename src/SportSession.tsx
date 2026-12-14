@@ -5,6 +5,7 @@ import { activities, blockName, pace } from "./sports";
 import { durationLabel, sessionDuration } from "./FitnessAgenda";
 import { useStore } from "./store";
 import { Field, Menu } from "./ui";
+import { Countdown } from "./FitnessStart";
 export default function SportSession({
   workout: w,
   onDelete,
@@ -77,6 +78,7 @@ export default function SportSession({
         <output aria-label="Sessieduur">{durationLabel(seconds)}</output>
         {w.endedAt && <span>Afgerond</span>}
       </div>
+      <Countdown workout={w} />
       {w.endedAt && <p className="muted">{nlDate(w.startedAt)}</p>}
       {w.sport === "cardio" ? (
         <section className="session-panel">

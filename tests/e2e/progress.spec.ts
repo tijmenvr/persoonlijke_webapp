@@ -275,7 +275,7 @@ test("ontbrekende Supabase-functie bewaart lokale wijzigingen en synchroniseert 
     }),
   );
   await page
-    .getByRole("button", { name: "+ Taak toevoegen", exact: true })
+    .getByRole("button", { name: "+ Dagtaak toevoegen", exact: true })
     .click();
   await page.getByLabel("Nieuwe taak").fill("Bewaren bij ontbrekende RPC");
   await page.getByLabel("Nieuwe taak").press("Enter");

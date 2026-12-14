@@ -294,6 +294,9 @@ test("donker thema · doel afvinken, lange titel en pagina bijwerken met toetsen
   await expect(goal).toHaveClass(/task-done/);
   await noOverflow(page);
   await go(page, "Boeken");
+  await page
+    .getByRole("button", { name: /Een kleine geschiedenis van bijna alles/ })
+    .click();
   const input = page.getByLabel(
     "Huidige pagina Een kleine geschiedenis van bijna alles",
   );
@@ -314,7 +317,7 @@ test("donker thema · doel afvinken, lange titel en pagina bijwerken met toetsen
   await page
     .getByRole("button", { name: "Pagina bijwerken", exact: true })
     .click();
-  await expect(page.getByText("90 van 540 pagina’s · 17%")).toBeVisible();
+  await expect(page.locator(".book-line.open .pct")).toHaveText("17%");
   if (info.project.name === "mobiel-360") {
     await input.blur();
     await page.setViewportSize({ width: 360, height: 800 });

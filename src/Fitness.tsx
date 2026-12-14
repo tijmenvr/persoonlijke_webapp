@@ -3,6 +3,8 @@ import ExerciseLibrary from "./ExerciseLibrary";
 import Progress from "./Progress";
 import BodyWeight from "./BodyWeight";
 import SportWorkouts from "./SportWorkouts";
+import { StartSheet, countdownKey, finishAt } from "./FitnessStart";
+import type { Times } from "./FitnessStart";
 import SportSession from "./SportSession";
 import { Dumbbell, Activity, Flame, ChevronRight } from "lucide-react";
 import { newSportSession, sessionDeletion } from "./sports";
@@ -418,6 +420,10 @@ export default function Fitness({
   const [sport, setSport] = useState<"strength" | "cardio" | "hyrox" | null>(
     null,
   );
+  const [startSheet, setStartSheet] = useState<{
+    routine: Row<"routines">;
+    mode?: "stopwatch" | "countdown" | "manual";
+  } | null>(null);
   const active = rows.workouts.find((w) => !w.endedAt),
     workout = rows.workouts.find((w) => w.id === (editWorkout || active?.id));
   const timerKey = `progressie:timer:${userId}`;
@@ -434,16 +440,28 @@ export default function Fitness({
     window.addEventListener("resume-workout", resume);
     return () => window.removeEventListener("resume-workout", resume);
   }, []);
-  function start(routine?: Row<"routines">, repeat?: Row<"workouts">) {
-    if (active) {
+  function start(
+    routine?: Row<"routines">,
+    repeat?: Row<"workouts">,
+    times?: Times,
+    countdown?: number,
+  ) {
+    setStartSheet(null);
+    if (active && !times) {
       setEditWorkout(null);
       setView("workouts");
       return;
     }
     if (routine && sportOf(routine) !== "strength") {
-      const w = newSportSession(routine);
+      let w = newSportSession(routine);
       if (!rows.routines.some((r) => r.id === routine.id)) w.routineId = null;
+      if (times) w = finishAt(w, times);
       save("workouts", w);
+      if (countdown)
+        localStorage.setItem(
+          countdownKey(w.id),
+          String(Date.now() + countdown * 1000),
+        );
       setEditWorkout(w.id);
       setView("workouts");
       return;
@@ -451,9 +469,12 @@ export default function Fitness({
     const w: Row<"workouts"> = {
       id: id(),
       name: routine?.name || repeat?.name || "Vrije training",
-      startedAt: new Date().toISOString(),
-      endedAt: null,
-      routineId: routine?.id || null,
+      startedAt: times?.start || new Date().toISOString(),
+      endedAt: times?.end || null,
+      routineId:
+        routine && rows.routines.some((r) => r.id === routine.id)
+          ? routine.id
+          : null,
     };
     const changes: {
       kind: "workouts" | "workout_exercises" | "sets";
@@ -482,8 +503,13 @@ export default function Fitness({
       }
     });
     batch(changes);
+    if (countdown)
+      localStorage.setItem(
+        countdownKey(w.id),
+        String(Date.now() + countdown * 1000),
+      );
     setUpdateRoutine(false);
-    setEditWorkout(null);
+    setEditWorkout(times ? w.id : null);
     setView("workouts");
   }
   function deleteWorkout(w: Row<"workouts">) {
@@ -929,7 +955,12 @@ export default function Fitness({
                 ‹ Sporttypen
               </button>
               {sport !== "strength" ? (
-                <SportWorkouts sport={sport} onStart={start} />
+                <SportWorkouts
+                  sport={sport}
+                  onStart={(r) =>
+                    active ? start(r) : setStartSheet({ routine: r })
+                  }
+                />
               ) : (
                 <>
                   <div className="row">
@@ -950,12 +981,22 @@ export default function Fitness({
                             </span>
                             <ChevronRight size={18} />
                           </button>
-                          <button onClick={() => start(r)}>
+                          <button
+                            className="start-pill"
+                            onClick={() => start(r)}
+                          >
                             {active ? "Hervat huidige workout" : "Start"}
                           </button>
                           <Menu>
                             <button onClick={() => openRoutine(r)}>
                               Bewerken
+                            </button>
+                            <button
+                              onClick={() =>
+                                setStartSheet({ routine: r, mode: "manual" })
+                              }
+                            >
+                              Achteraf registreren
                             </button>
                             <button
                               onClick={() =>
@@ -1220,6 +1261,16 @@ export default function Fitness({
             <button className="primary">Workout opslaan</button>
           </Form>
         </Modal>
+      )}
+    {startSheet && (
+        <StartSheet
+          routine={startSheet.routine}
+          initial={startSheet.mode}
+          onClose={() => setStartSheet(null)}
+          onStart={(times, countdown) =>
+            start(startSheet.routine, undefined, times, countdown)
+          }
+        />
       )}
     </>
   );

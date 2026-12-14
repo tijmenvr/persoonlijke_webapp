@@ -87,6 +87,32 @@ it("eigen CRUD slaagt, B en anoniem krijgen geen A-data of schrijfrechten op A, 
       },
     ];
     r.subjects = [subject];
+    r.transactions = [
+      {
+        id: id(),
+        type: "expense",
+        title: "Huur",
+        amount: 850,
+        category: "Wonen",
+        date: "2026-12-01",
+        repeat: "monthly",
+        ref: null,
+      },
+    ];
+    r.destinations = [
+      {
+        id: id(),
+        country: "Japan",
+        place: "",
+        status: "wish",
+        budget: null,
+        note: "",
+        photo: null,
+        lat: null,
+        lng: null,
+        date: null,
+      },
+    ];
     r.deadlines = [d];
     r.tasks = [
       {
@@ -232,7 +258,12 @@ it("setup en losse migraties hebben dezelfde tabellen, RLS en functieprivileges"
     expect(perms.rows.every((p) => !p.anon && !p.prosecdef)).toBe(true);
     expect(
       perms.rows.filter((p) => p.authenticated).map((p) => p.proname),
-    ).toEqual(["apply_changes", "get_progress", "valid_progress_data"]);
+    ).toEqual([
+      "apply_changes",
+      "get_progress",
+      "valid_progress_data",
+      "valid_record",
+    ]);
   } finally {
     await migrated.close();
     await fresh.close();
