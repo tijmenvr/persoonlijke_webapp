@@ -27,34 +27,29 @@ export async function pdfjs() {
   lib.GlobalWorkerOptions.workerSrc = worker;
   return lib;
 }
-export async function pdfText(data: ArrayBuffer) {
+export type PdfItem = { s: string; x: number; w: number };
+export async function pdfLines(data: ArrayBuffer): Promise<PdfItem[][]> {
   const lib = await pdfjs();
   const doc = await lib.getDocument({ data }).promise;
-  const lines: string[] = [];
-  for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
+  const out: PdfItem[][] = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 40); p++) {
     const content = await (await doc.getPage(p)).getTextContent();
-    // Groepeer tekstfragmenten per regel op basis van hun y-positie.
-    const rows = new Map<number, { x: number; s: string }[]>();
-    for (const item of content.items as {
-      str: string;
-      transform: number[];
-    }[]) {
-      if (!item.str?.trim()) continue;
-      const y = Math.round(item.transform[5] / 3);
-      rows.set(y, [...(rows.get(y) || []), { x: item.transform[4], s: item.str }]);
+    const items = (
+      content.items as { str: string; transform: number[]; width: number }[]
+    )
+      .filter((i) => i.str?.trim())
+      .map((i) => ({ s: i.str.trim(), x: i.transform[4], y: i.transform[5], w: i.width }))
+      .sort((a, b) => b.y - a.y);
+    // Fragmenten met (bijna) dezelfde hoogte vormen samen één regel.
+    const lines: { y: number; items: PdfItem[] }[] = [];
+    for (const it of items) {
+      const last = lines[lines.length - 1];
+      if (last && Math.abs(last.y - it.y) <= 3) last.items.push(it);
+      else lines.push({ y: it.y, items: [it] });
     }
-    [...rows.entries()]
-      .sort((a, b) => b[0] - a[0])
-      .forEach(([, parts]) =>
-        lines.push(
-          parts
-            .sort((a, b) => a.x - b.x)
-            .map((p) => p.s.trim())
-            .join("  "),
-        ),
-      );
+    for (const l of lines) out.push(l.items.sort((a, b) => a.x - b.x));
   }
-  return lines;
+  return out;
 }
 export type BookMeta = {
   title: string;
