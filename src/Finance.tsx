@@ -15,6 +15,8 @@ import { Delete, Field, Modal } from "./ui";
 import { Sortable } from "./Sortable";
 import { categories, readStatement, withRefs } from "./financeImport";
 import type { Draft } from "./financeImport";
+import { isDuplicate, isTest } from "./bankIngest";
+import BankCard from "./Bank";
 type Tx = Row<"transactions">;
 const eur = (n: number) =>
   new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(n);
@@ -117,6 +119,7 @@ export default function Finance() {
     [day, setDay] = useState<string | null>(null),
     [drafts, setDrafts] = useState<Draft[] | null>(null),
     [importing, setImporting] = useState(""),
+    [saveError, setSaveError] = useState(""),
     [bar, setBar] = useState<string | null>(null);
   const at = useMemo(() => projection(txs), [txs]);
   const start = addDays(month + "-01", -1), end = monthEnd(month);
@@ -150,19 +153,25 @@ export default function Finance() {
     setImporting("Bestand lezen…");
     try {
       if (file.size > 20 * 1024 * 1024) throw Error();
-      const refs = new Set(txs.map((t) => t.ref).filter(Boolean));
-      const found = withRefs(await readStatement(file)).map((d, i) => {
-        const duplicate =
-          refs.has(d.ref) ||
-          txs.some((t) => !t.ref && t.date === d.date && t.amount === d.amount && t.type === d.type);
+      // Nooit eindeloos laden: na 45 s stoppen met een duidelijke melding.
+      const read = await Promise.race([
+        readStatement(file),
+        new Promise<never>((_, no) => setTimeout(() => no(Error("timeout")), 45000)),
+      ]);
+      const found = withRefs(read).map((d, i) => {
+        const duplicate = isDuplicate(d, txs);
         return { ...d, key: String(i), keep: !duplicate, duplicate };
       });
       if (!found.length) throw Error();
       setDrafts(found);
       setImporting("");
-    } catch {
+    } catch (e) {
       setImporting(
-        /\.pdf$/i.test(file.name)
+        (e as Error)?.message === "timeout"
+          ? "Inlezen duurde te lang. Probeer een kleiner bestand of CSV."
+          : file.size > 20 * 1024 * 1024
+            ? "Bestand is groter dan 20 MB."
+            : /\.pdf$/i.test(file.name)
           ? "In deze PDF zijn geen transacties herkend (mogelijk een scan of een onbekende indeling). Download het afschrift als CSV of Excel, of voeg de regels handmatig toe."
           : "Geen bedragen en datums herkend. Controleer of het bestand een datum- en bedragkolom heeft.",
       );
@@ -190,6 +199,7 @@ export default function Finance() {
           </button>
         </div>
       </header>
+      <BankCard />
       {importing && <p className={importing.endsWith("…") ? "muted" : "error"}>{importing}</p>}
       <div className="widgets">
         <button className="widget money w-orange" onClick={() => setBalance(true)}>
@@ -316,7 +326,7 @@ export default function Finance() {
                 <button className="money-row" onClick={() => setEdit(t)}>
                   <i style={{ background: colorOf(t.category) }} />
                   <span className="grow">
-                    <strong>{t.title}</strong>
+                    <strong>{t.title}{isTest(t.ref) && <em className="badge">Test</em>}</strong>
                     <small>
                       {t.category} · {t.repeat === "none" ? nlDate(t.date, { day: "numeric", month: "short" }) : `${repeatLabel[t.repeat]} op de ${Number(t.date.slice(8))}e`}
                     </small>
@@ -408,7 +418,7 @@ export default function Finance() {
         </Modal>
       )}
       {drafts && (
-        <Modal title="Controleer import" onClose={() => setDrafts(null)}>
+        <Modal title="Controleer import" onClose={() => { setDrafts(null); setSaveError(""); }}>
           <p className="muted">
             {drafts.length} regels herkend. Mogelijke dubbele regels staan uit. Pas aan waar nodig.
           </p>
@@ -440,6 +450,7 @@ export default function Finance() {
             className="primary full"
             disabled={!drafts.some((d) => d.keep && d.title.trim() && d.amount > 0)}
             onClick={() => {
+              try {
               batch(
                 drafts.filter((d) => d.keep && d.title.trim() && d.amount > 0).map((d) => {
                   const t: Tx = { id: id(), type: d.type, title: d.title.trim().slice(0, 200), amount: d.amount, category: d.category, date: d.date, repeat: "none", ref: d.ref.slice(0, 200) };
@@ -447,10 +458,15 @@ export default function Finance() {
                 }),
               );
               setDrafts(null);
+              setSaveError("");
+              } catch {
+                setSaveError("Opslaan mislukt. Controleer datum, bedrag en omschrijving.");
+              }
             }}
           >
             {drafts.filter((d) => d.keep).length} regels opslaan
           </button>
+          {saveError && <p className="error">{saveError}</p>}
         </Modal>
       )}
     </>

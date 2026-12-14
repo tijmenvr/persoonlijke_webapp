@@ -1,3 +1,4 @@
+import { bankReturn } from "./bankRedirect";
 import { rejectImplicitAuthLink } from "./authLinks";
 import { syncErrorMessage } from "./syncErrors";
 import { missingCatalog } from "./library";
@@ -11,6 +12,7 @@ import type { Kind, Row, Rows } from "./domain";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const authLinkRejected = rejectImplicitAuthLink();
+export { bankReturn };
 export const supabase =
   url && key && key !== "VUL_HIER_JE_PUBLISHABLE_KEY_IN"
     ? createClient(url, key, { auth: { flowType: "pkce" } })
