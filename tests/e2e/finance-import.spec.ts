@@ -9,7 +9,9 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Inloggen", exact: true }).click();
   await synced(page);
 }
-test("bankafschrift importeren (CSV en PDF) slaat op in Supabase zonder dubbelen", async ({ page }) => {
+test("bankafschrift importeren (CSV en PDF) slaat op in Supabase zonder dubbelen", async ({ page }, info) => {
+  // Gedeelde testgebruiker: één schermformaat, anders ziet de tweede run terecht alleen dubbelen.
+  test.skip(info.project.name !== info.config.projects[0].name);
   await login(page);
   await page.goto("/financien");
   const file = page.getByLabel("Afschrift of loonstrook importeren");
