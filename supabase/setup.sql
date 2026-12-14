@@ -611,6 +611,25 @@ notify pgrst,'reload schema';
 -- Additief: financiën, bucketlist en boeken (niet uitgelezen, omslag).
 -- Bestaande records worden niet gewijzigd. Accountscheiding via RLS blijft gelijk.
 
+-- Veiligheidscontrole: alleen doorgaan als dit het juiste project is met alle eerdere migraties.
+-- Bij een fout wordt niets gewijzigd (alles zit in één transactie).
+do $check$
+declare missing text;
+begin
+ select string_agg(n, ', ') into missing from unnest(array[
+  'public.goals','public.books','public.workouts','public.tasks','public.sync_receipts',
+  'public.body_weights','public.ideas','app_private.deleted_training_records']) n
+ where to_regclass(n) is null;
+ if missing is not null then
+  raise exception 'Verkeerd project of eerdere migraties ontbreken (%). Controleer de projectreferentie in de URL van de app. Er is niets gewijzigd.', missing;
+ end if;
+ if to_regprocedure('public.valid_progress_data(text,jsonb)') is null then
+  raise exception 'Functie public.valid_progress_data ontbreekt: voer eerst 202612110003_sports_notes_ideas.sql uit. Er is niets gewijzigd.';
+ end if;
+ if to_regclass('public.transactions') is not null or to_regclass('public.destinations') is not null then
+  raise exception 'Deze migratie is al uitgevoerd (transactions/destinations bestaan). Er is niets gewijzigd.';
+ end if;
+end $check$;
 create or replace function public.valid_record(kind text, d jsonb)
 returns boolean language plpgsql immutable set search_path=public,pg_temp as $$
 begin
