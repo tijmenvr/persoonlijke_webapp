@@ -123,9 +123,12 @@ Deno.serve(async (req) => {
       return reply({ allowed: true, env: MODE, linked: !!link && link.env === MODE, last_sync: link?.last_sync ?? null, valid_until: link?.valid_until ?? null });
 
     if (action === "start") {
-      const list = await eb(`/aspsps?country=NL&psu_type=personal`);
-      const aspsp = (list.aspsps || []).find((a: any) => /abn ?amro/i.test(a.name));
+      const list: any[] = (await eb(`/aspsps?country=NL`)).aspsps || [];
+      // Productie: uitsluitend ABN AMRO. Sandbox: ABN AMRO of anders de testbank.
+      const aspsp = list.find((a) => /abn ?amro/i.test(a.name)) ||
+        (MODE === "sandbox" ? list.find((a) => /mock|sandbox|test/i.test(a.name)) || list[0] : null);
       if (!aspsp) throw new Fail("ABN AMRO is nu niet beschikbaar.", 502);
+      if (MODE === "sandbox") console.log("sandbox aspsp:", aspsp.name, "| beschikbaar:", list.map((a) => a.name).join(", ").slice(0, 500));
       const days = Math.min(90, Math.floor((aspsp.maximum_consent_validity || 7776000) / 86400));
       const st = `eb-${crypto.randomUUID()}`;
       await db.from("bank_states").delete().eq("user_id", user.id);
@@ -154,7 +157,7 @@ Deno.serve(async (req) => {
       const s = await eb("/sessions", { method: "POST", body: { code } });
       const acc = s.accounts?.[0];
       if (!acc?.uid) throw new Fail("Geen rekening ontvangen.", 502);
-      const list = await eb(`/aspsps?country=NL&psu_type=personal`).catch(() => ({}));
+      const list = await eb(`/aspsps?country=NL`).catch(() => ({}));
       const meta = (list.aspsps || []).find((a: any) => a.name === s.aspsp?.name);
       if (link?.session_id) await eb(`/sessions/${encodeURIComponent(link.session_id)}`, { method: "DELETE" }).catch(() => {});
       await db.from("bank_links").upsert({
