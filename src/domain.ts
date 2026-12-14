@@ -7,6 +7,8 @@ const title = z.string().trim().min(1).max(200);
 const date = z.iso.date();
 const num = z.number().finite().min(0).max(1000000);
 const base = { id: uuid };
+const image = z.string().startsWith("data:image/");
+export const repeats = ["none", "weekly", "monthly", "quarterly", "yearly"] as const;
 export const sports = ["strength", "cardio", "hyrox"] as const;
 export const cardioActivities = [
   "run",
@@ -149,8 +151,9 @@ export const schemas = {
       pages: num.int().min(1).nullable(),
       page: num.int(),
       note: z.string().max(50000),
-      status: z.enum(["wish", "reading", "read"]),
+      status: z.enum(["wish", "reading", "read", "unfinished"]),
       readDate: date.nullable(),
+      cover: image.max(300000).optional(),
     })
     .refine(
       (b) =>
@@ -159,6 +162,28 @@ export const schemas = {
       "Controleer pagina’s en leesdatum.",
     ),
   subjects: z.strictObject({ ...base, name: title, archived: z.boolean() }),
+  transactions: z.strictObject({
+    ...base,
+    type: z.enum(["balance", "income", "expense"]),
+    title,
+    amount: z.number().finite().min(-100000000).max(100000000),
+    category: z.string().trim().min(1).max(60),
+    date,
+    repeat: z.enum(repeats),
+    ref: z.string().max(200).nullable(),
+  }),
+  destinations: z.strictObject({
+    ...base,
+    country: title,
+    place: z.string().trim().max(200),
+    status: z.enum(["wish", "planned", "visited"]),
+    budget: num.nullable(),
+    note: z.string().max(50000),
+    photo: image.max(400000).nullable(),
+    lat: z.number().min(-90).max(90).nullable(),
+    lng: z.number().min(-180).max(180).nullable(),
+    date: date.nullable(),
+  }),
   deadlines: z.strictObject({
     ...base,
     subjectId: uuid,
@@ -382,7 +407,7 @@ export function parseBackup(value: unknown): Rows {
           Object.fromEntries(
             kinds.map((k) => [
               k,
-              k === "body_weights" || k === "ideas"
+              ["body_weights", "ideas", "transactions", "destinations"].includes(k)
                 ? z.array(schemas[k]).max(MAX_BACKUP_ROWS).default([])
                 : z.array(schemas[k]).max(MAX_BACKUP_ROWS),
             ]),

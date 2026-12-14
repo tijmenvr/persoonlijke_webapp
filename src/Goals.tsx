@@ -1,59 +1,107 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useState } from "react";
+import { CalendarDays, CheckCircle2, ListTodo, Mountain } from "lucide-react";
+import { Sortable, reorder } from "./Sortable";
 import { complete, id, periodStart, today } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
 import { Field, Form, Menu, Modal, text } from "./ui";
 export default function Goals() {
-  const { rows, save, remove } = useStore();
+  const { rows, save, remove, batch, userId } = useStore();
+  const hideKey = `progressie:hide-done:${userId}`;
+  const [hideDone, setHideDone] = useState(
+    () => localStorage.getItem(hideKey) === "1",
+  );
   const [adding, setAdding] = useState<string | null>(null);
   const [edit, setEdit] = useState<Row<"goals"> | null>(null);
-  const [deleted, setDeleted] = useState<Row<"goals"> | null>(null);
-  useEffect(() => {
-    if (!deleted) return;
-    const t = setTimeout(() => setDeleted(null), 7000);
-    return () => clearTimeout(t);
-  }, [deleted]);
   const group = (g: Row<"goals">) =>
     ["month", "year"].includes(g.period) ? "long" : "short";
+  // Open taken op gekozen volgorde, afgevinkte taken altijd onderaan.
+  const ordered = (key: string) =>
+    rows.goals
+      .filter((g) => group(g) === key)
+      .sort(
+        (a, b) =>
+          Number(complete(a)) - Number(complete(b)) ||
+          (a.position ?? 0) - (b.position ?? 0) ||
+          a.id.localeCompare(b.id),
+      );
+  const open = (key: string) =>
+    rows.goals.filter((g) => group(g) === key && !complete(g)).length;
+  const done = rows.goals.filter(complete).length;
+  const scroll = (key: string) =>
+    document
+      .getElementById(`groep-${key}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <>
       <header className="page-head">
         <h1>Taken</h1>
       </header>
-      {deleted && (
-        <div role="status" className="banner">
-          Taak verwijderd{" "}
-          <button
-            onClick={() => {
-              save("goals", deleted);
-              setDeleted(null);
-            }}
-          >
-            Ongedaan maken
-          </button>
-        </div>
-      )}
+      <div className="widgets">
+        <button className="widget w-blue" onClick={() => scroll("short")}>
+          <CalendarDays size={22} />
+          <strong>{open("short")}</strong>
+          <span>Dagtaken</span>
+        </button>
+        <button className="widget w-orange" onClick={() => scroll("long")}>
+          <Mountain size={22} />
+          <strong>{open("long")}</strong>
+          <span>Lange termijn</span>
+        </button>
+        <button
+          className="widget w-gray"
+          aria-pressed={hideDone}
+          onClick={() => {
+            setHideDone(!hideDone);
+            localStorage.setItem(hideKey, hideDone ? "0" : "1");
+          }}
+        >
+          <CheckCircle2 size={22} />
+          <strong>{done}</strong>
+          <span>{hideDone ? "Voltooid · verborgen" : "Voltooid"}</span>
+        </button>
+        <button className="widget w-dark" onClick={() => scroll("short")}>
+          <ListTodo size={22} />
+          <strong>{rows.goals.length}</strong>
+          <span>Alle</span>
+        </button>
+      </div>
       {(
         [
-          ["short", "Taken"],
+          ["short", "Dagtaken"],
           ["long", "Langetermijntaken"],
         ] as const
       ).map(([key, label]) => (
-        <section className="task-group" key={key} aria-label={label}>
+        <section
+          className="task-group"
+          key={key}
+          id={`groep-${key}`}
+          aria-label={label}
+        >
           <div className="row group-head">
             <h2>{label}</h2>
           </div>
-          {rows.goals
-            .filter((g) => group(g) === key)
-            .sort(
-              (a, b) =>
-                (a.position ?? 0) - (b.position ?? 0) ||
-                a.id.localeCompare(b.id),
-            )
-            .map((g) => (
+          <Sortable
+            items={ordered(key).filter((g) => !hideDone || !complete(g))}
+            canDrag={(g) => !complete(g)}
+            onSwipe={(g) => remove("goals", g.id)}
+            onMove={(from, to) => {
+              const list = ordered(key).filter(
+                (g) => !hideDone || !complete(g),
+              );
+              const openCount = list.filter((g) => !complete(g)).length;
+              const next = reorder(list, from, Math.min(to, openCount - 1));
+              batch(
+                next.map((g, i) => ({
+                  kind: "goals" as const,
+                  id: g.id,
+                  data: { ...g, position: i + 1 },
+                })),
+              );
+            }}
+            render={(g) => (
               <article
                 className={`item task-item ${complete(g) ? "task-done" : ""}`}
-                key={g.id}
               >
                 <button
                   className={`check ${complete(g) ? "checked" : ""}`}
@@ -89,10 +137,7 @@ export default function Goals() {
                   <button
                     className="icon"
                     aria-label="Taak verwijderen"
-                    onClick={() => {
-                      remove("goals", g.id);
-                      setDeleted(g);
-                    }}
+                    onClick={() => remove("goals", g.id)}
                   >
                     ×
                   </button>
@@ -101,22 +146,18 @@ export default function Goals() {
                     <button onClick={() => setEdit(g)}>
                       Bewerken of verplaatsen
                     </button>
-                    <button
-                      onClick={() => {
-                        remove("goals", g.id);
-                        setDeleted(g);
-                      }}
-                    >
+                    <button onClick={() => remove("goals", g.id)}>
                       Taak verwijderen
                     </button>
                   </Menu>
                 )}
               </article>
-            ))}
+            )}
+          />
           <button className="task-add link" onClick={() => setAdding(key)}>
             {key === "long"
               ? "+ Langetermijntaak toevoegen"
-              : "+ Taak toevoegen"}
+              : "+ Dagtaak toevoegen"}
           </button>
           {adding === key && (
             <Form
@@ -176,7 +217,7 @@ export default function Goals() {
             </Field>
             <Field label="Groep">
               <select name="group" defaultValue={group(edit)}>
-                <option value="short">Taken</option>
+                <option value="short">Dagtaken</option>
                 <option value="long">Langetermijntaken</option>
               </select>
             </Field>

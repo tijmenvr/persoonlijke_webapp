@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Play, Plus } from "lucide-react";
 import { cardioActivities, decimal, id, number, sportOf } from "./domain";
 import type { Row } from "./domain";
 import { activities, block, blockName, simulation, stations } from "./sports";
@@ -54,8 +54,9 @@ export default function SportWorkouts({
                       : `${r.steps?.length} onderdelen`}
                   </small>
                 </span>
-                <ChevronRight size={18} />
-                <span className="sr-only">Start</span>
+              </button>
+              <button className="start-pill" onClick={() => onStart(r)}>
+                <Play size={14} /> Start
               </button>
               <Menu>
                 <button onClick={() => editor(r)}>Bewerken</button>
@@ -103,7 +104,9 @@ export default function SportWorkouts({
                 onClick={() => onStart(draft(activities[a], a))}
               >
                 {activities[a]}
-                <ChevronRight size={18} />
+                <span className="start-pill" aria-hidden="true">
+                  <Play size={14} /> Start
+                </span>
               </button>
             ))}
           </section>

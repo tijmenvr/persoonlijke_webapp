@@ -6,7 +6,9 @@ import {
   Dumbbell,
   GraduationCap,
   Settings,
+  Plane,
   Target,
+  Wallet,
 } from "lucide-react";
 import { APP_NAME, authRedirect } from "./config";
 import { kinds, parseBackup, today, nlDate } from "./domain";
@@ -18,12 +20,16 @@ import Fitness from "./Fitness";
 import Books from "./Books";
 import School from "./School";
 import Updates from "./Updates";
+import Finance from "./Finance";
+import Bucketlist from "./Bucketlist";
 import { useKeyboardViewport } from "./useKeyboardViewport";
 const tabs = [
   { key: "taken", label: "Taken", icon: Target },
   { key: "fitness", label: "Fitness", icon: Dumbbell },
   { key: "boeken", label: "Boeken", icon: BookOpen },
   { key: "school", label: "School", icon: GraduationCap },
+  { key: "financien", label: "Financiën", icon: Wallet },
+  { key: "bucketlist", label: "Bucketlist", icon: Plane },
 ];
 function SettingsPanel({
   onClose,
@@ -32,7 +38,7 @@ function SettingsPanel({
   onClose: () => void;
   onUpdates: () => void;
 }) {
-  const { rows, importRows, logout, demo, notice } = useStore();
+  const { rows, importRows, logout, demo } = useStore();
   const [backup, setBackup] = useState<Rows | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -113,6 +119,8 @@ function SettingsPanel({
                       deadlines: "deadlines",
                       notes: "notities",
                       ideas: "verbeterideeën",
+                      transactions: "financiële regels",
+                      destinations: "bestemmingen",
                     }[k]
                   }
                   : {backup[k].length}
@@ -132,7 +140,6 @@ function SettingsPanel({
               try {
                 await importRows(backup);
                 setBackup(null);
-                notice("Back-up geïmporteerd.");
                 onClose();
               } catch (e) {
                 setError(
@@ -238,7 +245,8 @@ function Shell() {
             </time>
           </span>
           <div className="row">
-            <span className="sync" role="status">
+            {/* Onzichtbaar en niet voorgelezen; alleen voor diagnose en tests. */}
+            <span className="sync" role="status" hidden>
               {status}
             </span>
             <button
@@ -289,6 +297,10 @@ function Shell() {
             <Books />
           ) : section === "updates" ? (
             <Updates />
+          ) : section === "financien" ? (
+            <Finance />
+          ) : section === "bucketlist" ? (
+            <Bucketlist />
           ) : (
             <School />
           )}
@@ -366,7 +378,9 @@ export default function App() {
     <div className="auth">
       <div className="auth-intro">
         <h1>{APP_NAME}</h1>
-        <div className="auth-sections">Taken · Fitness · Boeken · School</div>
+        <div className="auth-sections">
+          Taken · Fitness · Boeken · School · Financiën · Bucketlist
+        </div>
       </div>
       <section className="auth-card">
         <h2>

@@ -64,6 +64,7 @@ test("sportkeuze, cardio 5 km / 25 min, afstand optioneel en herbruikbaar schema
   await page
     .getByRole("button", { name: "Buiten hardlopen", exact: true })
     .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
   await page.getByLabel("Afstand (km, optioneel)").fill("5,0");
   await page.clock.fastForward(1500000);
   await sync(page);
@@ -89,6 +90,7 @@ test("sportkeuze, cardio 5 km / 25 min, afstand optioneel en herbruikbaar schema
     .getByRole("button", { name: "Workout opslaan", exact: true })
     .click();
   await page.getByRole("button", { name: /Rondje fietsen/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
   await page.clock.fastForward(1200000);
   await page
     .getByRole("button", { name: "Training afronden", exact: true })
@@ -101,6 +103,7 @@ test("HYROX volledige simulatie hervat en rondt 16 onderdelen eenmaal af", async
   await login(page);
   await training(page, "HYROX");
   await page.getByRole("button", { name: /Volledige simulatie/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
   for (let i = 0; i < 16; i++) {
     await expect(page.locator(".eyebrow")).toHaveText(
       `Onderdeel ${i + 1} / 16`,
@@ -132,6 +135,7 @@ test("HYROX los station en eigen schema met doelen, gewicht en volgorde", async 
   await training(page, "HYROX");
   await page.getByRole("button", { name: "Los station", exact: true }).click();
   await page.getByRole("button", { name: /Farmers Carry/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
   await page.getByLabel("Gebruikt gewicht (kg)").fill("24,5");
   await page.getByLabel("Afgelegd (m)").fill("200");
   await page.clock.fastForward(120000);
@@ -150,6 +154,7 @@ test("HYROX los station en eigen schema met doelen, gewicht en volgorde", async 
     .getByRole("button", { name: "Workout opslaan", exact: true })
     .click();
   await page.getByRole("button", { name: /Mijn combinatie/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "SkiErg", exact: true }),
   ).toBeVisible();
@@ -197,6 +202,7 @@ test("één van twee afgeronde trainingen verwijderen behoudt markering, schema 
   ).toBeVisible();
   const ctx = await browser.newContext();
   const second = await ctx.newPage();
+  await second.clock.install({ time: new Date("2026-12-11T12:00:00Z") });
   await login(second);
   await expect(second.locator(".agenda-session")).toHaveCount(1);
   await training(second, "Kracht");
@@ -303,14 +309,14 @@ test("gelezen boek toont alleen titel; Updates privé toevoegen, details bewerke
     .getByRole("navigation")
     .getByRole("button", { name: "Boeken", exact: true })
     .click();
-  const row = page.locator(".read-book");
-  await expect(row).toHaveText("Mijn boek");
-  await row.click();
-  await page.getByLabel("Eigen notitie").fill("Aangevuld");
-  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
-  await row.click();
-  await expect(page.getByLabel("Eigen notitie")).toHaveValue("Aangevuld");
-  await page.getByLabel("Sluiten", { exact: true }).click();
+  const row = page.getByRole("region", { name: "Gelezen", exact: true });
+  await expect(row.locator(".book-line-main strong")).toHaveText("Mijn boek");
+  await row.getByRole("button", { name: /Mijn boek/ }).click();
+  await expect(page.getByLabel("Notities Mijn boek")).toHaveValue("Mijn notitie");
+  await page.getByLabel("Notities Mijn boek").fill("Aangevuld");
+  await row.getByRole("button", { name: /Mijn boek/ }).click();
+  await row.getByRole("button", { name: /Mijn boek/ }).click();
+  await expect(page.getByLabel("Notities Mijn boek")).toHaveValue("Aangevuld");
   await settings(page);
   await page.getByRole("button", { name: "Updates", exact: true }).click();
   await page.getByRole("button", { name: "+ Idee", exact: true }).click();

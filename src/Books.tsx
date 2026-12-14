@@ -1,261 +1,369 @@
-import { useState } from "react";
-import { ChevronRight } from "lucide-react";
-import { id, today } from "./domain";
+import { useEffect, useRef, useState } from "react";
+import { BookCheck, BookOpen, BookX, Bookmark, Upload } from "lucide-react";
+import { id, nlDate, today } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
-import { Delete, Field, Form, Modal, text } from "./ui";
-const lists = {
-  wish: "Wil ik lezen",
+import { Delete, Field, Form, Menu, Modal, text } from "./ui";
+import { readBook } from "./files";
+type Book = Row<"books">;
+type Status = Book["status"];
+const lists: Record<Status, string> = {
   reading: "Aan het lezen",
+  wish: "Wil ik lezen",
   read: "Gelezen",
+  unfinished: "Niet uitgelezen",
 };
+const icons = {
+  reading: BookOpen,
+  wish: Bookmark,
+  read: BookCheck,
+  unfinished: BookX,
+};
+const pct = (b: Book) =>
+  b.pages ? Math.round((b.page / b.pages) * 100) : null;
+function Notes({ book }: { book: Book }) {
+  const { save } = useStore();
+  const [value, setValue] = useState(book.note);
+  const latest = useRef(book);
+  latest.current = book;
+  useEffect(() => {
+    if (value === latest.current.note) return;
+    const t = setTimeout(
+      () => save("books", { ...latest.current, note: value }),
+      700,
+    );
+    return () => clearTimeout(t);
+  }, [value]);
+  return (
+    <textarea
+      className="book-notes"
+      aria-label={`Notities ${book.title}`}
+      placeholder="Notities, citaten, gedachten…"
+      value={value}
+      maxLength={50000}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() =>
+        value !== latest.current.note &&
+        save("books", { ...latest.current, note: value })
+      }
+    />
+  );
+}
 export default function Books() {
   const { rows, save, remove } = useStore();
-  const [tab, setTab] = useState<Row<"books">["status"]>("reading"),
-    [expanded, setExpanded] = useState<string[]>([]),
-    [edit, setEdit] = useState<Row<"books"> | null | undefined>(),
-    [finish, setFinish] = useState<Row<"books"> | null>(null);
+  const [open, setOpen] = useState<string | null>(null),
+    [edit, setEdit] = useState<Partial<Book> | undefined>(),
+    [reading, setReading] = useState(false),
+    [fileError, setFileError] = useState(""),
+    [expanded, setExpanded] = useState<Status[]>([]);
+  const order: Status[] = ["reading", "wish", "read", "unfinished"];
+  const status = (b: Book, s: Status) =>
+    save("books", {
+      ...b,
+      status: s,
+      readDate: s === "read" ? b.readDate || today() : null,
+      ...(s === "read" && b.pages ? { page: b.pages } : {}),
+    });
   return (
     <>
       <header className="page-head">
-        <div>
-          <h1>Boeken</h1>
-        </div>
-        <button className="primary" onClick={() => setEdit(null)}>
-          + Boek toevoegen
+        <h1>Boeken</h1>
+        <button className="primary" onClick={() => setEdit({})}>
+          + Boek
         </button>
       </header>
-      <div className="book-groups">
-        {(["reading", "wish", "read"] as const).map((status) => {
-          const books = rows.books
-            .filter((b) => b.status === status)
-            .sort((a, b) => (b.readDate || "").localeCompare(a.readDate || ""));
+      <div className="widgets">
+        {order.map((s) => {
+          const Icon = icons[s];
           return (
-            <section
-              className="book-group"
-              key={status}
-              aria-label={lists[status]}
+            <button
+              key={s}
+              className={`widget w-${{ reading: "orange", wish: "blue", read: "gray", unfinished: "dark" }[s]}`}
+              onClick={() =>
+                document
+                  .getElementById(`boeken-${s}`)
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
             >
-              <div className="row group-head">
-                <h2>
-                  {lists[status]} <small>{books.length}</small>
-                </h2>
-                <button
-                  className="icon"
-                  aria-label={lists[status] + " boek toevoegen"}
-                  onClick={() => {
-                    setTab(status);
-                    setEdit(null);
-                  }}
-                >
-                  +
-                </button>
-              </div>
-              {(expanded.includes(status) ? books : books.slice(0, 4)).map(
-                (b) =>
-                  b.status === "read" ? (
-                    <button
-                      className="open-row row-main read-book"
-                      key={b.id}
-                      onClick={() => setEdit(b)}
-                    >
-                      <span>{b.title}</span>
-                      <ChevronRight size={18} />
-                    </button>
-                  ) : (
-                    <article className="book book-row" key={b.id}>
-                      <div className="grow">
-                        <button className="row-main" onClick={() => setEdit(b)}>
-                          <span>
-                            <strong>{b.title}</strong>
-                            {b.author && <small>{b.author}</small>}
-                          </span>
-                          <ChevronRight size={18} />
-                        </button>
-                        {b.status === "wish" && (
-                          <button
-                            className="secondary"
-                            onClick={() =>
-                              save("books", { ...b, status: "reading" })
-                            }
-                          >
-                            Start met lezen
-                          </button>
-                        )}
-                        {b.status === "reading" && (
-                          <>
-                            <p className="book-progress">
-                              {b.pages
-                                ? `${b.page} van ${b.pages} pagina’s · ${Math.round((b.page / b.pages) * 100)}%`
-                                : `Pagina ${b.page}`}
-                            </p>
-                            {b.pages && (
-                              <progress value={b.page} max={b.pages} />
-                            )}
-                            <Form
-                              onSubmit={(f) =>
-                                save("books", {
-                                  ...b,
-                                  page: Number(text(f, "page")),
-                                })
-                              }
-                            >
-                              <div className="inline-form">
-                                <Field label="Huidige pagina">
-                                  <input
-                                    name="page"
-                                    aria-label={`Huidige pagina ${b.title}`}
-                                    type="number"
-                                    min="0"
-                                    max={b.pages ?? 1000000}
-                                    step="1"
-                                    defaultValue={b.page}
-                                    required
-                                  />
-                                </Field>
-                                <button className="secondary">
-                                  Pagina bijwerken
-                                </button>
-                              </div>
-                            </Form>
-                            <button
-                              className="link"
-                              onClick={() => setFinish(b)}
-                            >
-                              Markeer als gelezen
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  ),
-              )}
-              {books.length > 4 && (
-                <button
-                  className="link"
-                  onClick={() =>
-                    setExpanded(
-                      expanded.includes(status)
-                        ? expanded.filter((s) => s !== status)
-                        : [...expanded, status],
-                    )
-                  }
-                >
-                  {expanded.includes(status)
-                    ? "Toon minder boeken"
-                    : "Toon alle boeken"}
-                </button>
-              )}
-            </section>
+              <Icon size={22} />
+              <strong>{rows.books.filter((b) => b.status === s).length}</strong>
+              <span>{lists[s]}</span>
+            </button>
           );
         })}
       </div>
-      {edit !== undefined && (
+      {order.map((s) => {
+        const books = rows.books
+          .filter((b) => b.status === s)
+          .sort(
+            (a, b) =>
+              (b.readDate || "").localeCompare(a.readDate || "") ||
+              a.title.localeCompare(b.title),
+          );
+        if (!books.length && s === "unfinished") return null;
+        const shown = expanded.includes(s) ? books : books.slice(0, 6);
+        return (
+          <section
+            className="book-group"
+            key={s}
+            id={`boeken-${s}`}
+            aria-label={lists[s]}
+          >
+            <div className="row group-head">
+              <h2>
+                {lists[s]} <small>{books.length}</small>
+              </h2>
+            </div>
+            <div className="grouped">
+              {!books.length && <p className="grouped-empty">Nog leeg</p>}
+              {shown.map((b) => {
+                const p = pct(b);
+                return (
+                  <article
+                    key={b.id}
+                    className={`book-line ${open === b.id ? "open" : ""}`}
+                  >
+                    <button
+                      className="book-line-main"
+                      aria-expanded={open === b.id}
+                      onClick={() => setOpen(open === b.id ? null : b.id)}
+                    >
+                      {b.cover ? (
+                        <img className="cover" src={b.cover} alt="" />
+                      ) : (
+                        <span className="cover cover-blank" aria-hidden="true">
+                          {b.title[0]}
+                        </span>
+                      )}
+                      <span className="grow">
+                        <strong>{b.title}</strong>
+                        <small>
+                          {[
+                            b.author,
+                            s === "read" && b.readDate
+                              ? nlDate(b.readDate, {
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                        {s === "reading" && p !== null && (
+                          <span className="mini-bar" aria-hidden="true">
+                            <span style={{ width: `${p}%` }} />
+                          </span>
+                        )}
+                      </span>
+                      {(s === "reading" || s === "unfinished") && (
+                        <span className="pct">
+                          {p !== null ? `${p}%` : `p. ${b.page}`}
+                        </span>
+                      )}
+                    </button>
+                    {open === b.id && (
+                      <div className="book-detail">
+                        <Notes book={b} />
+                        {s === "reading" && (
+                          <Form
+                            onSubmit={(f) =>
+                              save("books", {
+                                ...b,
+                                page: Number(text(f, "page")),
+                              })
+                            }
+                          >
+                            <div className="inline-form">
+                              <input
+                                name="page"
+                                aria-label={`Huidige pagina ${b.title}`}
+                                type="number"
+                                inputMode="numeric"
+                                min="0"
+                                max={b.pages ?? 1000000}
+                                defaultValue={b.page}
+                                required
+                              />
+                              <button
+                                className="secondary"
+                                aria-label="Pagina bijwerken"
+                              >
+                                {b.pages
+                                  ? `van ${b.pages} · Opslaan`
+                                  : "Pagina opslaan"}
+                              </button>
+                            </div>
+                          </Form>
+                        )}
+                        <div className="chip-row">
+                          {s === "wish" && (
+                            <button onClick={() => status(b, "reading")}>
+                              Start met lezen
+                            </button>
+                          )}
+                          {s === "reading" && (
+                            <>
+                              <button onClick={() => status(b, "read")}>
+                                Uitgelezen
+                              </button>
+                              <button onClick={() => status(b, "unfinished")}>
+                                Niet uitgelezen
+                              </button>
+                            </>
+                          )}
+                          {(s === "unfinished" || s === "read") && (
+                            <button onClick={() => status(b, "reading")}>
+                              Weer lezen
+                            </button>
+                          )}
+                          <Menu>
+                            <button onClick={() => setEdit(b)}>
+                              Gegevens bewerken
+                            </button>
+                            <Delete
+                              label="Boek verwijderen"
+                              onClick={() => remove("books", b.id)}
+                            />
+                          </Menu>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+            {books.length > 6 && (
+              <button
+                className="link"
+                onClick={() =>
+                  setExpanded(
+                    expanded.includes(s)
+                      ? expanded.filter((x) => x !== s)
+                      : [...expanded, s],
+                  )
+                }
+              >
+                {expanded.includes(s)
+                  ? "Toon minder"
+                  : `Toon alle ${books.length}`}
+              </button>
+            )}
+          </section>
+        );
+      })}
+      {edit && (
         <Modal
-          title={edit ? edit.title : "Nieuw boek"}
-          onClose={() => setEdit(undefined)}
+          title={edit.id ? "Boek bewerken" : "Nieuw boek"}
+          onClose={() => {
+            setEdit(undefined);
+            setFileError("");
+          }}
         >
+          {!edit.id && (
+            <label className="upload">
+              <Upload size={18} />
+              <span>
+                {reading ? "Bestand lezen…" : "EPUB of PDF uploaden"}
+                <small>
+                  Titel, auteur, omslag en pagina’s worden lokaal herkend
+                </small>
+              </span>
+              <input
+                type="file"
+                aria-label="EPUB of PDF uploaden"
+                accept=".epub,.pdf,application/epub+zip,application/pdf"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setReading(true);
+                  setFileError("");
+                  try {
+                    if (file.size > 100 * 1024 * 1024) throw Error("te groot");
+                    setEdit({ ...edit, ...(await readBook(file)) });
+                  } catch {
+                    setFileError(
+                      "Dit bestand kon niet worden gelezen. Vul de gegevens hieronder zelf in.",
+                    );
+                  } finally {
+                    setReading(false);
+                  }
+                }}
+              />
+            </label>
+          )}
+          {fileError && <p className="error">{fileError}</p>}
           <Form
+            key={`${edit.title}-${edit.author}-${edit.pages}`}
             onSubmit={(f) => {
-              const status = text(f, "status") as typeof tab;
+              const st = text(f, "status") as Status;
+              const pages = text(f, "pages") ? Number(text(f, "pages")) : null;
               save("books", {
-                id: edit?.id || id(),
+                id: edit.id || id(),
                 title: text(f, "title"),
                 author: text(f, "author"),
-                pages: text(f, "pages") ? Number(text(f, "pages")) : null,
-                page: edit?.page || 0,
-                note: text(f, "note"),
-                status,
-                readDate: status === "read" ? text(f, "date") : null,
+                pages,
+                page: Math.min(edit.page || 0, pages ?? Infinity),
+                note: edit.note || "",
+                status: st,
+                readDate: st === "read" ? text(f, "date") || today() : null,
+                ...(edit.cover ? { cover: edit.cover } : {}),
               });
               setEdit(undefined);
             }}
           >
+            {edit.cover && (
+              <div className="cover-preview">
+                <img src={edit.cover} alt="Omslag" />
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setEdit({ ...edit, cover: undefined })}
+                >
+                  Omslag verwijderen
+                </button>
+              </div>
+            )}
             <Field label="Titel">
               <input
                 name="title"
                 required
-                autoFocus
-                defaultValue={edit?.title}
+                maxLength={200}
+                defaultValue={edit.title}
               />
             </Field>
             <Field label="Auteur">
-              <input name="author" defaultValue={edit?.author} />
+              <input name="author" maxLength={200} defaultValue={edit.author} />
             </Field>
             <Field label="Totaal pagina’s">
               <input
                 name="pages"
                 type="number"
-                min={Math.max(1, edit?.page || 0)}
+                inputMode="numeric"
+                min={Math.max(1, edit.page || 0)}
                 max="1000000"
-                step="1"
-                defaultValue={edit?.pages || ""}
+                defaultValue={edit.pages || ""}
               />
             </Field>
             <Field label="Leeslijst">
-              <select name="status" defaultValue={edit?.status || tab}>
-                {Object.entries(lists).map(([k, v]) => (
+              <select name="status" defaultValue={edit.status || "reading"}>
+                {order.map((k) => (
                   <option key={k} value={k}>
-                    {v}
+                    {lists[k]}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Leesdatum (voor gelezen boeken)">
+            <Field label="Leesdatum (bij gelezen)">
               <input
                 name="date"
                 type="date"
-                required
-                defaultValue={edit?.readDate || today()}
+                defaultValue={edit.readDate || today()}
               />
             </Field>
-            <Field label="Eigen notitie">
-              <textarea name="note" defaultValue={edit?.note} />
-            </Field>
-            <button className="primary">Opslaan</button>
-          </Form>
-          {edit && (
-            <div className="row wrap">
-              <button
-                onClick={() => {
-                  save("books", {
-                    ...edit,
-                    status: edit.status === "read" ? "reading" : "wish",
-                    readDate: null,
-                  });
-                  setEdit(undefined);
-                }}
-              >
-                Status terugdraaien
-              </button>
-              <Delete
-                onClick={() => {
-                  remove("books", edit.id);
-                  setEdit(undefined);
-                }}
-              />
-            </div>
-          )}
-        </Modal>
-      )}
-      {finish && (
-        <Modal title="Boek uitgelezen" onClose={() => setFinish(null)}>
-          <Form
-            onSubmit={(f) => {
-              save("books", {
-                ...finish,
-                status: "read",
-                readDate: text(f, "date"),
-                page: finish.page,
-              });
-              setFinish(null);
-              setTab("read");
-            }}
-          >
-            <Field label="Leesdatum">
-              <input type="date" name="date" required defaultValue={today()} />
-            </Field>
-            <button className="primary">Markeer als gelezen</button>
+            <button className="primary" disabled={reading}>
+              Opslaan
+            </button>
           </Form>
         </Modal>
       )}

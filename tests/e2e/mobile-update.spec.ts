@@ -344,7 +344,7 @@ test("mobiele update: onderste taakregels en lege velden", async ({
   await seed(request);
   await login(page);
   for (const [action, title] of [
-    ["+ Taak toevoegen", "Korte taak"],
+    ["+ Dagtaak toevoegen", "Korte taak"],
     ["+ Langetermijntaak toevoegen", "Lange taak"],
   ]) {
     await page.getByRole("button", { name: action, exact: true }).click();
@@ -401,13 +401,12 @@ test("mobiele update: ophalen mislukt behoudt metingen en Opnieuw proberen herst
       .getByRole("region", { name: "Gewichtsgeschiedenis" })
       .locator(".open-row"),
   ).toHaveCount(3);
+  // Een tijdelijke serverfout wordt stil opnieuw geprobeerd; geen melding.
   await expect(
     page.getByText("Gewichtsmetingen ophalen mislukt.", { exact: false }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await page.unroute("**/rest/v1/rpc/get_progress");
-  await page
-    .getByRole("button", { name: "Opnieuw proberen", exact: true })
-    .click();
+  await page.evaluate(() => window.dispatchEvent(new Event("progress-sync")));
   await sync(page);
   await expect(
     page.getByRole("button", { name: "Opnieuw proberen", exact: true }),

@@ -367,7 +367,7 @@ test("security: offline wijzigingen van A verschijnen niet bij B na accountwisse
     await route.continue();
   });
   await page
-    .getByRole("button", { name: "+ Taak toevoegen", exact: true })
+    .getByRole("button", { name: "+ Dagtaak toevoegen", exact: true })
     .click();
   await page
     .getByLabel("Nieuwe taak", { exact: true })
@@ -410,7 +410,7 @@ test("security: geweigerde sessie bewaart wachtrij en retry schrijft maar eenmaa
     }),
   );
   await page
-    .getByRole("button", { name: "+ Taak toevoegen", exact: true })
+    .getByRole("button", { name: "+ Dagtaak toevoegen", exact: true })
     .click();
   await page
     .getByLabel("Nieuwe taak", { exact: true })
