@@ -90,7 +90,7 @@ export function Sortable<T extends { id: string }>({
           <div
             key={item.id}
             className={`sortable-item ${drag?.id === item.id ? "dragging" : ""}`}
-            style={{ transform: `translateY(${y}px)` }}
+            style={y ? { transform: `translateY(${y}px)` } : undefined}
           >
             {onSwipe && (dx < 0 || open === item.id) && (
               <button

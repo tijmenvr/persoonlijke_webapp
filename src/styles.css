@@ -2411,3 +2411,11 @@ main > * { animation: rise 0.25s ease; }
 .swipe-action { width: 96px; padding: 0 6px; font-size: 0.85rem; }
 .draft-meta { grid-template-columns: 1.3fr 1fr; }
 .draft-meta select { grid-column: 1 / -1; order: 3; }
+/* Menu's (•••) niet laten afknippen of overlappen door de volgende regel */
+.grouped, .task-group .sortable { overflow: visible; }
+.sortable-item:first-child .sortable-content { border-radius: var(--radius) var(--radius) 0 0; }
+.sortable-item:last-child .sortable-content { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+.sortable-item:only-child .sortable-content { border-radius: var(--radius); }
+.sortable-item:has(.menu[open]), .book-line:has(.menu[open]), .place:has(.menu[open]) { z-index: 20; }
+.book-line, .place { position: relative; }
+.menu > div { border: 0; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
