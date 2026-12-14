@@ -7,7 +7,7 @@ begin;
 do $check$
 begin
  if to_regclass('public.goals') is not null then
-  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612150001_bank_link.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
+  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612150002_bank_grants.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
  end if;
 end $check$;
 
@@ -772,6 +772,15 @@ create table if not exists public.bank_links (
 alter table public.bank_states enable row level security;
 alter table public.bank_links enable row level security;
 revoke all on public.bank_states, public.bank_links from public, anon, authenticated;
+
+-- Bron: supabase/migrations/202612150002_bank_grants.sql
+-- Alleen de server-side Edge Function (service_role) mag de banktabellen lezen/schrijven.
+do $g$
+begin
+ if exists (select 1 from pg_roles where rolname = 'service_role') then
+  grant select, insert, update, delete on public.bank_states, public.bank_links to service_role;
+ end if;
+end $g$;
 
 -- Laat de Data API de nieuwe functies en tabellen herkennen.
 notify pgrst, 'reload schema';
