@@ -161,7 +161,11 @@ export default function Finance() {
       setDrafts(found);
       setImporting("");
     } catch {
-      setImporting("Geen bedragen en datums herkend. Probeer een CSV- of Excel-export van je bank.");
+      setImporting(
+        /\.pdf$/i.test(file.name)
+          ? "In deze PDF zijn geen transacties herkend (mogelijk een scan of een onbekende indeling). Download het afschrift als CSV of Excel, of voeg de regels handmatig toe."
+          : "Geen bedragen en datums herkend. Controleer of het bestand een datum- en bedragkolom heeft.",
+      );
     }
   }
   return (
