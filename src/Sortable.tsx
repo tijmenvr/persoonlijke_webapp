@@ -29,6 +29,8 @@ export function Sortable<T extends { id: string }>({
     mode?: "drag" | "swipe";
     el?: Element;
     pid?: number;
+    mouse?: boolean;
+    start?: () => void;
   } | null>(null);
   const suppress = useRef(false);
   const dragRef = useRef(drag);
@@ -118,8 +120,8 @@ export function Sortable<T extends { id: string }>({
                   pid: e.pointerId,
                 } as NonNullable<typeof g.current>;
                 g.current = s;
-                if (canDrag(item))
-                  s.timer = setTimeout(() => {
+                s.mouse = e.pointerType === "mouse";
+                s.start = () => {
                     if (g.current !== s || s.mode) return;
                     s.mode = "drag";
                     navigator.vibrate?.(12);
@@ -131,7 +133,9 @@ export function Sortable<T extends { id: string }>({
                     );
                     setOpen(null);
                     setDrag({ id: item.id, from: i, dy: 0, heights });
-                  }, 350);
+                };
+                // Telefoon: vasthouden; pc: direct klikken en slepen.
+                if (canDrag(item) && !s.mouse) s.timer = setTimeout(s.start, 350);
               }}
               onPointerMove={(e) => {
                 const s = g.current;
@@ -142,12 +146,16 @@ export function Sortable<T extends { id: string }>({
                   setDrag((d) => d && { ...d, dy });
                   return;
                 }
+                if (s.mouse && !s.mode && Math.abs(dy) > 5 && canDrag(item)) {
+                  s.start!();
+                  return;
+                }
                 if (!s.mode && Math.abs(dy) > 8) {
                   clearTimeout(s.timer);
                   g.current = null;
                   return;
                 }
-                if (onSwipe && !s.mode && Math.abs(dx) > 10) {
+                if (onSwipe && !s.mouse && !s.mode && Math.abs(dx) > 10) {
                   clearTimeout(s.timer);
                   s.mode = "swipe";
                   (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
