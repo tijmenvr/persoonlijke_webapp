@@ -81,6 +81,13 @@ export async function createDatabase(
         "utf8",
       ),
     );
+  if (!initialOnly)
+    await db.exec(
+      await readFile(
+        new URL("../supabase/migrations/202612160001_finance_school_extras.sql", import.meta.url),
+        "utf8",
+      ),
+    );
   return db;
 }
 export async function asUser(db: PGlite, user = userA) {

@@ -1,16 +1,13 @@
 ﻿import { useState } from "react";
-import { CalendarDays, CheckCircle2, ListTodo, Mountain } from "lucide-react";
+import { CalendarDays, Mountain } from "lucide-react";
 import { Sortable, reorder } from "./Sortable";
 import { complete, id, periodStart, today } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
 import { Field, Form, Menu, Modal, text } from "./ui";
 export default function Goals() {
-  const { rows, save, remove, batch, userId } = useStore();
-  const hideKey = `progressie:hide-done:${userId}`;
-  const [hideDone, setHideDone] = useState(
-    () => localStorage.getItem(hideKey) === "1",
-  );
+  const { rows, save, remove, batch } = useStore();
+  const hideDone = false;
   const [adding, setAdding] = useState<string | null>(null);
   const [edit, setEdit] = useState<Row<"goals"> | null>(null);
   const group = (g: Row<"goals">) =>
@@ -27,7 +24,6 @@ export default function Goals() {
       );
   const open = (key: string) =>
     rows.goals.filter((g) => group(g) === key && !complete(g)).length;
-  const done = rows.goals.filter(complete).length;
   const scroll = (key: string) =>
     document
       .getElementById(`groep-${key}`)
@@ -37,7 +33,7 @@ export default function Goals() {
       <header className="page-head">
         <h1>Taken</h1>
       </header>
-      <div className="widgets">
+      <div className="widgets two">
         <button className="widget w-blue" onClick={() => scroll("short")}>
           <CalendarDays size={22} />
           <strong>{open("short")}</strong>
@@ -47,23 +43,6 @@ export default function Goals() {
           <Mountain size={22} />
           <strong>{open("long")}</strong>
           <span>Lange termijn</span>
-        </button>
-        <button
-          className="widget w-gray"
-          aria-pressed={hideDone}
-          onClick={() => {
-            setHideDone(!hideDone);
-            localStorage.setItem(hideKey, hideDone ? "0" : "1");
-          }}
-        >
-          <CheckCircle2 size={22} />
-          <strong>{done}</strong>
-          <span>{hideDone ? "Voltooid · verborgen" : "Voltooid"}</span>
-        </button>
-        <button className="widget w-dark" onClick={() => scroll("short")}>
-          <ListTodo size={22} />
-          <strong>{rows.goals.length}</strong>
-          <span>Alle</span>
         </button>
       </div>
       {(

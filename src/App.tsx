@@ -9,6 +9,7 @@ import {
   Plane,
   Target,
   Wallet,
+  Sparkles,
 } from "lucide-react";
 import { APP_NAME, authRedirect } from "./config";
 import { kinds, parseBackup, today, nlDate } from "./domain";
@@ -22,6 +23,7 @@ import School from "./School";
 import Updates from "./Updates";
 import Finance from "./Finance";
 import Bucketlist from "./Bucketlist";
+import Intro, { markIntroSeen, useIntroGate } from "./Intro";
 import { useKeyboardViewport } from "./useKeyboardViewport";
 const tabs = [
   { key: "taken", label: "Taken", icon: Target },
@@ -34,9 +36,11 @@ const tabs = [
 function SettingsPanel({
   onClose,
   onUpdates,
+  onIntro,
 }: {
   onClose: () => void;
   onUpdates: () => void;
+  onIntro: () => void;
 }) {
   const { rows, importRows, logout, demo } = useStore();
   const [backup, setBackup] = useState<Rows | null>(null),
@@ -70,6 +74,9 @@ function SettingsPanel({
       <Appearance />
       <button className="open-row row-main" onClick={onUpdates}>
         Updates <span aria-hidden="true">›</span>
+      </button>
+      <button className="open-row row-main" onClick={onIntro}>
+        Uitleg app <span aria-hidden="true">›</span>
       </button>
       <h3>Back-up</h3>
       <button className="secondary" onClick={download}>
@@ -169,6 +176,7 @@ function SettingsPanel({
 function Shell() {
   const { rows, status, error, feedback, userId } = useStore();
   const [settings, setSettings] = useState(false);
+  const [intro, setIntro] = useIntroGate(userId);
   const [resumeFitness, setResumeFitness] = useState(false);
   const lastKey = `progressie:tab:${userId}`;
   const fromPath = () => {
@@ -227,6 +235,9 @@ function Shell() {
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <button onClick={() => setIntro(true)}>
+            <Sparkles size={19} /> Uitleg app
+          </button>
           <button onClick={() => setSettings(true)}>
             <Settings size={19} /> Instellingen
           </button>
@@ -312,6 +323,18 @@ function Shell() {
           onUpdates={() => {
             setSettings(false);
             go("updates");
+          }}
+          onIntro={() => {
+            setSettings(false);
+            setIntro(true);
+          }}
+        />
+      )}
+      {intro && (
+        <Intro
+          onDone={() => {
+            setIntro(false);
+            void markIntroSeen(userId);
           }}
         />
       )}

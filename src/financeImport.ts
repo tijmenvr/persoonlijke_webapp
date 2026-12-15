@@ -1,6 +1,7 @@
 // Lokale herkenning van bankafschriften (CSV/Excel/PDF) en loonstroken (PDF).
 import { pdfLines } from "./files";
 import type { PdfItem } from "./files";
+import { parseDescription } from "./merchants";
 export type Draft = {
   key: string;
   type: "income" | "expense";
@@ -8,45 +9,14 @@ export type Draft = {
   amount: number;
   category: string;
   date: string;
+  raw?: string;
   ref: string;
   keep: boolean;
   duplicate: boolean;
 };
-export const categories = [
-  "Wonen",
-  "Boodschappen",
-  "Vervoer",
-  "Abonnementen",
-  "Eten & drinken",
-  "Verzekeringen",
-  "Winkelen",
-  "Energie & water",
-  "Gezondheid & sport",
-  "Onderwijs",
-  "Belastingen",
-  "Sparen",
-  "Inkomen",
-  "Overig",
-];
-const rules: [string, RegExp][] = [
-  ["Inkomen", /salaris|loon\b|nettoloon|werkgever|toeslag|stufi|vakantiegeld/],
-  ["Wonen", /huur|hypotheek|\bvve\b|woning|woonstichting/],
-  ["Energie & water", /vattenfall|eneco|essent|energie|greenchoice|waterbedrijf|vitens|evides|brabant water|oasen|dunea/],
-  ["Boodschappen", /albert heijn|\bah\b|jumbo|lidl|aldi|plus\b|dirk|\bcoop\b|spar\b|picnic|vomar|hoogvliet|ekoplaza/],
-  ["Vervoer", /\bns\b|ns groep|ov-?chip|shell|\bbp\b|esso|tango|tinq|parkeren|q-park|uber(?! eats)|\bgvb\b|\bret\b|arriva|connexxion|hermes|\banwb\b|swapfiets/],
-  ["Verzekeringen", /verzeker|zilveren kruis|\bcz\b|\bvgz\b|menzis|\bohra\b|centraal beheer|fbto|interpolis|unive|ditzo/],
-  ["Abonnementen", /netflix|spotify|disney|videoland|apple\.com|icloud|google|youtube|prime video|\bhbo\b|\bkpn\b|vodafone|t-mobile|odido|ziggo|simyo|lebara|chatgpt|openai|adobe/],
-  ["Eten & drinken", /thuisbezorgd|uber eats|deliveroo|restaurant|caf[eé]|mcdonald|burger king|kfc|starbucks|bakker|snackbar|eetcaf/],
-  ["Winkelen", /bol\.com|coolblue|zalando|action|hema|ikea|kruidvat|etos|amazon|primark|h&m|mediamarkt|decathlon/],
-  ["Gezondheid & sport", /basic-?fit|sportschool|apotheek|tandarts|fysio|trainmore|fit for free|anytime fitness|huisarts/],
-  ["Onderwijs", /\bduo\b|fontys|hogeschool|universiteit|collegegeld|studie/],
-  ["Belastingen", /belastingdienst|gemeente|waterschap|gemeentelijke/],
-  ["Sparen", /spaarrekening|sparen|oranje spaar|beleggen|degiro|meesman/],
-];
+export { categories } from "./merchants";
 export function categorize(text: string, income: boolean) {
-  const t = text.toLowerCase();
-  for (const [c, r] of rules) if (r.test(t)) return c;
-  return income ? "Inkomen" : "Overig";
+  return parseDescription(text, income).category;
 }
 export function parseAmount(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
@@ -140,13 +110,14 @@ export function fromTable(table: unknown[][]): Omit<Draft, "key" | "keep" | "dup
             .map(String)
             .filter((c) => !parseDate(c) && parseAmount(c) === null)
             .sort((a, b) => b.length - a.length)[0]) || "Transactie";
-    const title = text.replace(/\s+/g, " ").slice(0, 120);
+    const p = parseDescription(text, amount > 0);
     out.push({
       type: amount > 0 ? ("income" as const) : ("expense" as const),
-      title,
+      title: p.title,
       amount: Math.round(Math.abs(amount) * 100) / 100,
-      category: categorize(text, amount > 0),
+      category: p.category,
       date,
+      raw: text.replace(/\s+/g, " ").slice(0, 500),
     });
   }
   return out;
@@ -209,7 +180,7 @@ export function fromPdfItems(lines: PdfItem[][]) {
       return [{ type: "income" as const, title: "Salaris", amount: amounts[amounts.length - 1], category: "Inkomen", date: date! }];
   }
   const year = +(all.match(/\b(20\d{2})\b/)?.[1] || new Date().getFullYear());
-  const out: { type: "income" | "expense"; title: string; amount: number; category: string; date: string }[] = [];
+  const out: { type: "income" | "expense"; title: string; amount: number; category: string; date: string; raw?: string }[] = [];
   let cols: Col[] | null = null,
     current: string | null = null;
   for (const raw of lines) {
@@ -253,7 +224,8 @@ export function fromPdfItems(lines: PdfItem[][]) {
       .replace(/\s+/g, " ")
       .replace(/^[\s·|,;:-]+|[\s·|,;:-]+$/g, "")
       .slice(0, 120) || "Transactie";
-    out.push({ type, title, amount, category: categorize(title, type === "income"), date });
+    const p = parseDescription(title, type === "income");
+    out.push({ type, title: p.title, amount, category: p.category, date, raw: title.slice(0, 500) });
   }
   return out;
 }

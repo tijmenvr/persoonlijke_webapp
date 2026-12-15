@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookCheck, BookOpen, BookX, Bookmark, Upload } from "lucide-react";
 import { id, nlDate, today } from "./domain";
 import type { Row } from "./domain";
@@ -26,6 +26,14 @@ function Notes({ book }: { book: Book }) {
   const [value, setValue] = useState(book.note);
   const latest = useRef(book);
   latest.current = book;
+  const area = useRef<HTMLTextAreaElement>(null);
+  // Meegroeien met de tekst: geen interne scroll of verspringen.
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(72, el.scrollHeight)}px`;
+  }, [value]);
   useEffect(() => {
     if (value === latest.current.note) return;
     const t = setTimeout(
@@ -36,6 +44,8 @@ function Notes({ book }: { book: Book }) {
   }, [value]);
   return (
     <textarea
+      ref={area}
+      rows={2}
       className="book-notes"
       aria-label={`Notities ${book.title}`}
       placeholder="Notities, citaten, gedachten…"
@@ -72,20 +82,20 @@ export default function Books() {
           + Boek
         </button>
       </header>
-      <div className="widgets">
+      <div className="count-chips">
         {order.map((s) => {
           const Icon = icons[s];
           return (
             <button
               key={s}
-              className={`widget w-${{ reading: "orange", wish: "blue", read: "gray", unfinished: "dark" }[s]}`}
+              className={`count-chip ${s}`}
               onClick={() =>
                 document
                   .getElementById(`boeken-${s}`)
                   ?.scrollIntoView({ behavior: "smooth" })
               }
             >
-              <Icon size={22} />
+              <Icon size={15} />
               <strong>{rows.books.filter((b) => b.status === s).length}</strong>
               <span>{lists[s]}</span>
             </button>

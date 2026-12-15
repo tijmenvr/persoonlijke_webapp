@@ -98,6 +98,34 @@ try {
       readDate: today(),
     },
   ];
+  // Voorbeelddata voor Financiën, School en Taken (fictief).
+  const m = today().slice(0, 7);
+  const tx = (p) => ({ id: id(), type: "expense", title: "X", amount: 10, category: "Overig", date: m + "-02", repeat: "none", ref: null, ...p });
+  rows.transactions = [
+    tx({ type: "balance", title: "Banksaldo", amount: 1234.56, category: "Saldo", date: today() }),
+    tx({ type: "income", title: "Studiefinanciering", amount: 520, repeat: "monthly", date: m + "-01", category: "Inkomen" }),
+    tx({ type: "income", title: "Zorgtoeslag", amount: 131, repeat: "monthly", date: m + "-20", category: "Inkomen" }),
+    tx({ type: "income", title: "Werk", amount: 412.5, date: m + "-10", category: "Inkomen" }),
+    tx({ type: "income", title: "Salaris (bank)", amount: 412.5, date: m + "-11", category: "Inkomen", ref: "voorbeeld-1" }),
+    tx({ title: "Huur", amount: 545, repeat: "monthly", date: "2026-01-01", category: "Wonen" }),
+    tx({ title: "Huur", amount: 545, date: m + "-01", category: "Wonen", ref: "voorbeeld-2" }),
+    tx({ title: "Zilveren Kruis", amount: 148, repeat: "monthly", date: "2026-01-05", category: "Verzekeringen" }),
+    tx({ title: "Spotify", amount: 11.99, repeat: "monthly", date: "2026-01-12", category: "Abonnementen" }),
+    tx({ title: "Albert Heijn", amount: 43.2, date: m + "-04", category: "Boodschappen", ref: "voorbeeld-3", raw: "BEA, Betaalpas ALBERT HEIJN 1234,PAS123 NR:ABC EINDHOVEN" }),
+    tx({ title: "/TRTP/iDEAL/IBAN/NL00/BIC/X/NAME/Thuisbezorgd.nl via Adyen/REMI/Bestelling 88", amount: 24.5, date: m + "-06", category: "Overig", ref: "voorbeeld-4" }),
+    tx({ title: "Onbekende Winkel", amount: 15, date: m + "-08", category: "Te controleren", ref: "voorbeeld-5" }),
+    tx({ title: "Naar spaarrekening", amount: 100, date: m + "-09", category: "Overboeking", ref: "voorbeeld-6" }),
+  ];
+  const vak = { id: id(), name: "Marketing", archived: false, color: "blue" };
+  rows.subjects = [vak, { id: id(), name: "Onderzoek", archived: false }];
+  rows.deadlines = [{ id: id(), subjectId: vak.id, title: "Onderzoeksrapport inleveren", date: m + "-28", time: "17:00", done: false }];
+  rows.tasks = ["Interviews uitwerken", "Bronnenlijst maken", "Enquête opstellen"].map((title) => ({ id: id(), subjectId: vak.id, title, done: false, deadlineId: null }));
+  rows.notes = [{ id: id(), subjectId: vak.id, title: "Feedback", text: "Vraag goed door naar het gedrag van klanten.", updatedAt: new Date().toISOString() }];
+  rows.goals = [
+    { id: id(), title: "Hardlopen", period: "day", date: today(), target: null, count: 0, done: false, position: 1 },
+    { id: id(), title: "Studieplan maken", period: "month", date: m + "-01", target: null, count: 0, done: false, position: 1 },
+  ];
+  rows.books.push({ id: id(), title: "De ontdekking", author: "Voorbeeldauteur", pages: 300, page: 120, note: "", status: "reading", readDate: null });
   const auth = await (
     await fetch(api + "/auth/v1/token?grant_type=password", {
       method: "POST",
@@ -128,7 +156,7 @@ try {
   );
   await wait("http://127.0.0.1:5194");
   console.log(
-    "Lokale preview: http://127.0.0.1:5194/fitness\nTijdelijk testaccount: anna@example.invalid / test-password-123\nOf kies Lokaal verdergaan. Deze preview benadert geen productiegegevens.",
+    "Lokale preview: http://127.0.0.1:5194/financien\nTijdelijk testaccount: anna@example.invalid / test-password-123\nOf kies Lokaal verdergaan. Deze preview benadert geen productiegegevens.",
   );
 } catch (e) {
   console.error(e.message);

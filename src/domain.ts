@@ -161,7 +161,14 @@ export const schemas = {
         (b.status !== "read" || b.readDate !== null),
       "Controleer pagina’s en leesdatum.",
     ),
-  subjects: z.strictObject({ ...base, name: title, archived: z.boolean() }),
+  subjects: z.strictObject({
+    ...base,
+    name: title,
+    archived: z.boolean(),
+    color: z
+      .union([z.enum(["blue", "green", "purple", "pink", "yellow", "red", "gray"]), z.string().regex(/^#[0-9a-f]{6}$/)])
+      .optional(),
+  }),
   transactions: z.strictObject({
     ...base,
     type: z.enum(["balance", "income", "expense"]),
@@ -171,6 +178,7 @@ export const schemas = {
     date,
     repeat: z.enum(repeats),
     ref: z.string().max(200).nullable(),
+    raw: z.string().max(500).optional(),
   }),
   destinations: z.strictObject({
     ...base,

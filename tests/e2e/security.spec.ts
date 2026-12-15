@@ -324,7 +324,7 @@ test("security: schoolrecords afzonderlijk bewerken behoudt de overige gegevens"
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
   await page.locator("main > .row .menu summary").click();
   await page
-    .getByRole("button", { name: "Vak hernoemen", exact: true })
+    .getByRole("button", { name: "Vak bewerken", exact: true })
     .click();
   await page
     .getByLabel("Vaknaam", { exact: true })

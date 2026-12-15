@@ -1,8 +1,17 @@
 import { useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { id, nlDate, today } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
 import { Delete, Empty, Field, Form, Menu, Modal, text } from "./ui";
+const subjectColors = ["blue", "green", "purple", "pink", "yellow", "red", "gray"] as const;
+const colorNames: Record<string, string> = { blue: "Blauw", green: "Groen", purple: "Paars", pink: "Roze", yellow: "Geel", red: "Rood", gray: "Grijs" };
+const isHex = (c?: string) => !!c && c.startsWith("#");
+/** Vaste kleuren via het thema; eigen kleuren (hex) direct als accent. */
+const colorProps = (c?: string) =>
+  isHex(c) ? { "data-color": "custom", style: { "--sc": c } as CSSProperties } : { "data-color": c };
+const accentHex = () =>
+  getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "";
 type Editor = {
   kind: "subjects" | "tasks" | "deadlines" | "notes";
   row?: Row<"subjects"> | Row<"tasks"> | Row<"deadlines"> | Row<"notes">;
@@ -102,7 +111,7 @@ export default function School() {
       </header>
       {!subject ? (
         <>
-          <section className="panel">
+          <section className="panel school-list">
             <div className="section-title">
               <h2>Openstaande deadlines</h2>
               <span>{deadlines.length}</span>
@@ -114,22 +123,67 @@ export default function School() {
           <div className="subject-grid">
             {rows.subjects
               .filter((s) => !s.archived)
-              .map((s) => (
-                <button
-                  className="panel subject-card"
-                  key={s.id}
-                  onClick={() => setSubjectId(s.id)}
-                >
-                  <strong>{s.name}</strong>
-                  <span className="muted">
-                    {
-                      rows.tasks.filter((t) => t.subjectId === s.id && !t.done)
-                        .length
-                    }{" "}
-                    open taken
-                  </span>
-                </button>
-              ))}
+              .map((s) => {
+                const open = rows.tasks.filter((t) => t.subjectId === s.id && !t.done);
+                const next = deadlines.find((d) => d.subjectId === s.id);
+                const notes = rows.notes.filter((n) => n.subjectId === s.id);
+                return (
+                  <section
+                    className="subject-card"
+                    key={s.id}
+                    {...colorProps(s.color)}
+                  >
+                    <button
+                      className="subject-head"
+                      aria-label={`${s.name}, ${open.length} open taken`}
+                      onClick={() => setSubjectId(s.id)}
+                    >
+                      <span className="subject-icon" aria-hidden="true">{s.name.slice(0, 1).toUpperCase()}</span>
+                      <strong className="grow">{s.name}</strong>
+                      <span className="subject-count">{open.length}</span>
+                    </button>
+                    {next && (
+                      <p className="subject-next">
+                        <span>{next.title}</span>
+                        <time dateTime={next.date}>{nlDate(next.date, { day: "numeric", month: "short" })}{next.time ? ` · ${next.time}` : ""}</time>
+                      </p>
+                    )}
+                    {open.length > 0 && (
+                      <ul className="subject-tasks">
+                        {open.slice(0, 5).map((t) => (
+                          <li key={t.id}>
+                            <button
+                              className="check"
+                              aria-label={`${t.title} afvinken`}
+                              onClick={() => save("tasks", { ...t, done: true })}
+                            />
+                            <span>{t.title}</span>
+                          </li>
+                        ))}
+                        {open.length > 5 && (
+                          <li className="muted">
+                            <button className="link" onClick={() => setSubjectId(s.id)}>+{open.length - 5} meer</button>
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                    {notes.length > 0 && (
+                      <details className="subject-notes">
+                        <summary>Notities <small>{notes.length}</small></summary>
+                        {notes
+                          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+                          .slice(0, 3)
+                          .map((n) => (
+                            <p key={n.id}>
+                              {n.title && <strong>{n.title} </strong>}
+                              {n.text.length > 220 ? n.text.slice(0, 220) + "…" : n.text}
+                            </p>
+                          ))}
+                      </details>
+                    )}
+                  </section>
+                );
+              })}
           </div>
           {!rows.subjects.some((s) => !s.archived) && (
             <Empty>Voeg je eerste vak toe om te beginnen.</Empty>
@@ -163,7 +217,7 @@ export default function School() {
               <button
                 onClick={() => setEditor({ kind: "subjects", row: subject })}
               >
-                Vak hernoemen
+                Vak bewerken
               </button>
               <button
                 onClick={() => {
@@ -195,7 +249,7 @@ export default function School() {
               </button>
             ))}
           </div>
-          <section className="panel">
+          <section className="panel subject-detail" {...colorProps(subject.color)}>
             {tab === "tasks" && (
               <>
                 <Form
@@ -335,6 +389,7 @@ export default function School() {
                   id: key,
                   name: title,
                   archived: (editor.row as Row<"subjects">)?.archived || false,
+                  ...(text(f, "color") ? { color: text(f, "color") === "custom" ? text(f, "customColor").toLowerCase() : text(f, "color") } : {}),
                 });
               if (editor.kind === "tasks")
                 save("tasks", {
@@ -386,6 +441,46 @@ export default function School() {
                 }
               />
             </Field>
+            {editor.kind === "subjects" && (
+              <fieldset className="swatches">
+                <legend>Kleur</legend>
+                {(["", ...subjectColors] as const).map((c) => (
+                  <label key={c || "std"} data-color={c || undefined} title={c ? colorNames[c] : "Standaard"}>
+                    <input
+                      type="radio"
+                      name="color"
+                      value={c}
+                      aria-label={c ? colorNames[c] : "Standaardkleur"}
+                      defaultChecked={((editor.row as Row<"subjects">)?.color || "") === c}
+                    />
+                  </label>
+                ))}
+                <label
+                  className="swatch-custom"
+                  title="Eigen kleur"
+                  style={isHex((editor.row as Row<"subjects">)?.color) ? ({ "--sc": (editor.row as Row<"subjects">)!.color } as CSSProperties) : undefined}
+                >
+                  <input
+                    type="radio"
+                    name="color"
+                    value="custom"
+                    aria-label="Eigen kleur"
+                    defaultChecked={isHex((editor.row as Row<"subjects">)?.color)}
+                  />
+                  <input
+                    type="color"
+                    name="customColor"
+                    aria-label="Kies eigen kleur"
+                    defaultValue={isHex((editor.row as Row<"subjects">)?.color) ? (editor.row as Row<"subjects">)!.color : accentHex()}
+                    onInput={(e) => {
+                      const label = e.currentTarget.parentElement!;
+                      label.style.setProperty("--sc", e.currentTarget.value);
+                      (label.querySelector("input[type=radio]") as HTMLInputElement).checked = true;
+                    }}
+                  />
+                </label>
+              </fieldset>
+            )}
             {editor.kind === "deadlines" && (
               <>
                 <Field label="Datum">
