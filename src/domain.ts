@@ -165,7 +165,9 @@ export const schemas = {
     ...base,
     name: title,
     archived: z.boolean(),
-    color: z.enum(["blue", "green", "purple", "pink", "yellow", "red", "gray"]).optional(),
+    color: z
+      .union([z.enum(["blue", "green", "purple", "pink", "yellow", "red", "gray"]), z.string().regex(/^#[0-9a-f]{6}$/)])
+      .optional(),
   }),
   transactions: z.strictObject({
     ...base,

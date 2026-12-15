@@ -2629,3 +2629,31 @@ details.raw p { margin: 6px 0 0; word-break: break-word; }
 .school-list .deadline-item > .check.checked { background: var(--accent); border-color: var(--accent); color: #000; }
 .school-list .deadline-date span:nth-child(2) { display: none; }
 .intro-tasks .check::before { display: none; }
+
+/* Financiën: één dashboard in oranje verloop */
+.fin-dash {
+  display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border-radius: 24px; color: #000;
+  background: linear-gradient(150deg, #ffb066 0%, #ff7a1a 42%, #f05a00 100%);
+  box-shadow: 0 10px 30px rgba(255, 122, 26, 0.22);
+}
+.fin-dash-top { display: grid; gap: 6px; padding: 4px 4px 2px; border: 0; background: transparent; color: #000; text-align: left; }
+.fin-dash-top:hover { background: transparent; opacity: 0.9; }
+.fin-dash-top > span:first-child, .fin-dash-top small { font-size: 0.82rem; font-weight: 650; opacity: 0.72; }
+.fin-dash-top > strong { font-family: Manrope, sans-serif; font-size: 2.3rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fin-dash .fin-grid { margin: 0; gap: 1px; border-radius: 16px; overflow: hidden; background: rgba(0, 0, 0, 0.1); }
+.fin-dash .fin-stat { border-radius: 0; background: rgba(255, 255, 255, 0.16); color: #000; min-height: 60px; }
+.fin-dash .fin-stat:not(:disabled):hover { background: rgba(255, 255, 255, 0.28); }
+.fin-dash .fin-stat > span { color: rgba(0, 0, 0, 0.62); }
+.fin-dash .fin-stat.strong { background: rgba(0, 0, 0, 0.82); }
+.fin-dash .fin-stat.strong > span { color: rgba(255, 255, 255, 0.7); }
+.fin-dash .fin-stat.strong > strong { color: #ff9a4d; }
+.fin-dash .fin-stat.neg > strong, .fin-dash-top .neg { color: #7a1500; }
+.fin-dash .fin-meter { background: rgba(0, 0, 0, 0.16); }
+@media (max-width: 420px) { .fin-dash-top > strong { font-size: 2rem; } .fin-dash { padding: 12px; border-radius: 22px; } }
+.swatch-custom { position: relative; background: conic-gradient(red, orange, yellow, lime, cyan, blue, magenta, red) !important; }
+.swatch-custom[style], .swatch-custom:has(input[type=radio]:checked) { background: var(--sc) !important; }
+.swatch-custom input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.swatches label[data-color] { --sc: initial; }
+.swatches label[data-color="blue"] { --sc: var(--c1); } .swatches label[data-color="green"] { --sc: var(--c3); } .swatches label[data-color="purple"] { --sc: var(--c7); }
+.swatches label[data-color="pink"] { --sc: var(--c5); } .swatches label[data-color="yellow"] { --sc: var(--c4); } .swatches label[data-color="red"] { --sc: var(--c8); } .swatches label[data-color="gray"] { --sc: var(--c-other); }
+.fin-dash-top small, .fin-dash-top > span:first-child { color: #000; }

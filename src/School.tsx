@@ -1,10 +1,17 @@
 import { useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { id, nlDate, today } from "./domain";
 import type { Row } from "./domain";
 import { useStore } from "./store";
 import { Delete, Empty, Field, Form, Menu, Modal, text } from "./ui";
 const subjectColors = ["blue", "green", "purple", "pink", "yellow", "red", "gray"] as const;
-const colorNames = { blue: "Blauw", green: "Groen", purple: "Paars", pink: "Roze", yellow: "Geel", red: "Rood", gray: "Grijs" };
+const colorNames: Record<string, string> = { blue: "Blauw", green: "Groen", purple: "Paars", pink: "Roze", yellow: "Geel", red: "Rood", gray: "Grijs" };
+const isHex = (c?: string) => !!c && c.startsWith("#");
+/** Vaste kleuren via het thema; eigen kleuren (hex) direct als accent. */
+const colorProps = (c?: string) =>
+  isHex(c) ? { "data-color": "custom", style: { "--sc": c } as CSSProperties } : { "data-color": c };
+const accentHex = () =>
+  getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "";
 type Editor = {
   kind: "subjects" | "tasks" | "deadlines" | "notes";
   row?: Row<"subjects"> | Row<"tasks"> | Row<"deadlines"> | Row<"notes">;
@@ -124,7 +131,7 @@ export default function School() {
                   <section
                     className="subject-card"
                     key={s.id}
-                    data-color={s.color}
+                    {...colorProps(s.color)}
                   >
                     <button
                       className="subject-head"
@@ -242,7 +249,7 @@ export default function School() {
               </button>
             ))}
           </div>
-          <section className="panel subject-detail" data-color={subject.color}>
+          <section className="panel subject-detail" {...colorProps(subject.color)}>
             {tab === "tasks" && (
               <>
                 <Form
@@ -382,7 +389,7 @@ export default function School() {
                   id: key,
                   name: title,
                   archived: (editor.row as Row<"subjects">)?.archived || false,
-                  ...(text(f, "color") ? { color: text(f, "color") as (typeof subjectColors)[number] } : {}),
+                  ...(text(f, "color") ? { color: text(f, "color") === "custom" ? text(f, "customColor").toLowerCase() : text(f, "color") } : {}),
                 });
               if (editor.kind === "tasks")
                 save("tasks", {
@@ -448,6 +455,30 @@ export default function School() {
                     />
                   </label>
                 ))}
+                <label
+                  className="swatch-custom"
+                  title="Eigen kleur"
+                  style={isHex((editor.row as Row<"subjects">)?.color) ? ({ "--sc": (editor.row as Row<"subjects">)!.color } as CSSProperties) : undefined}
+                >
+                  <input
+                    type="radio"
+                    name="color"
+                    value="custom"
+                    aria-label="Eigen kleur"
+                    defaultChecked={isHex((editor.row as Row<"subjects">)?.color)}
+                  />
+                  <input
+                    type="color"
+                    name="customColor"
+                    aria-label="Kies eigen kleur"
+                    defaultValue={isHex((editor.row as Row<"subjects">)?.color) ? (editor.row as Row<"subjects">)!.color : accentHex()}
+                    onInput={(e) => {
+                      const label = e.currentTarget.parentElement!;
+                      label.style.setProperty("--sc", e.currentTarget.value);
+                      (label.querySelector("input[type=radio]") as HTMLInputElement).checked = true;
+                    }}
+                  />
+                </label>
               </fieldset>
             )}
             {editor.kind === "deadlines" && (

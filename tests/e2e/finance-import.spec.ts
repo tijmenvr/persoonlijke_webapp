@@ -31,7 +31,7 @@ test("bankafschrift importeren (CSV en PDF) slaat op in Supabase zonder dubbelen
   await expect(page.locator("dialog[open] .money-row")).toHaveCount(4);
   await expect(page.locator("dialog[open]")).toContainText("Albert Heijn");
   await page.getByRole("button", { name: "Sluiten" }).click();
-  await expect(page.locator(".fin-hero")).toContainText("Resterend budget");
+  await expect(page.locator(".fin-dash")).toContainText("Resterend budget");
   // Hetzelfde bestand opnieuw: niets nieuws.
   await file.setInputFiles("tests/e2e/fixtures/afschrift.csv");
   await expect(page.locator("dialog[open] .primary.full")).toContainText("0 regels opslaan");

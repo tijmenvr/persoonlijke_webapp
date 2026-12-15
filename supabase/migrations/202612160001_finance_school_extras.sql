@@ -10,7 +10,7 @@ begin
   return public.valid_progress_data(kind,d-'cover');
  end if;
  if kind='subjects' and d ? 'color' then
-  if jsonb_typeof(d->'color')<>'string' or d->>'color' not in ('blue','green','purple','pink','yellow','red','gray') then return false; end if;
+  if jsonb_typeof(d->'color')<>'string' or (d->>'color' not in ('blue','green','purple','pink','yellow','red','gray') and d->>'color' !~ '^#[0-9a-f]{6}$') then return false; end if;
   return public.valid_progress_data(kind,d-'color');
  end if;
  if kind='transactions' then

@@ -278,24 +278,26 @@ export default function Finance() {
           <ChevronRight size={20} />
         </button>
       </div>
-      <button className="fin-hero" onClick={() => setSheet({ kind: "month" })}>
-        <span>Resterend budget</span>
-        <strong className={b.remaining < 0 ? "neg" : ""}>{eur(b.remaining)}</strong>
-        <span className="fin-meter" aria-hidden="true"><span style={{ width: `${used}%` }} /></span>
-        <small>{eur(b.other)} uitgegeven · {eur(b.available)} beschikbaar</small>
-      </button>
-      <div className="fin-grid">
-        <Stat label="Terugkerend inkomen" value={b.recurring} onClick={() => setSheet({ kind: "income" })} />
-        <Stat label="Vaste lasten" value={b.fixed} onClick={() => setSheet({ kind: "fixed" })} />
-        <Stat label="Verschil" value={b.diff} tone={b.diff < 0 ? "neg" : ""} />
-        <Stat label={`Werk ${monthName}`} value={b.work} onClick={() => setSheet({ kind: "income" })} />
-        <Stat label="Beschikbaar" value={b.available} tone="accent" />
-        <Stat label="Overige uitgaven" value={b.other} onClick={() => setSheet({ kind: "month" })} />
-      </div>
-      <div className="fin-grid two">
-        <Stat label="Banksaldo" value={hasBalance ? at(now) : 0} onClick={() => setBalance(true)} />
-        <Stat label={`Verwacht eind ${monthName}`} value={at(end)} onClick={() => setBars(!bars)} />
-      </div>
+      <section className="fin-dash">
+        <button className="fin-dash-top" onClick={() => setSheet({ kind: "month" })}>
+          <span>Resterend budget</span>
+          <strong className={b.remaining < 0 ? "neg" : ""}>{eur(b.remaining)}</strong>
+          <span className="fin-meter" aria-hidden="true"><span style={{ width: `${used}%` }} /></span>
+          <small>{eur(b.other)} uitgegeven · {eur(b.available)} beschikbaar</small>
+        </button>
+        <div className="fin-grid">
+          <Stat label="Terugkerend inkomen" value={b.recurring} onClick={() => setSheet({ kind: "income" })} />
+          <Stat label="Vaste lasten" value={b.fixed} onClick={() => setSheet({ kind: "fixed" })} />
+          <Stat label="Verschil" value={b.diff} tone={b.diff < 0 ? "neg" : ""} />
+          <Stat label={`Werk ${monthName}`} value={b.work} onClick={() => setSheet({ kind: "income" })} />
+          <Stat label="Beschikbaar" value={b.available} tone="strong" />
+          <Stat label="Overige uitgaven" value={b.other} onClick={() => setSheet({ kind: "month" })} />
+        </div>
+        <div className="fin-grid two">
+          <Stat label="Banksaldo" value={hasBalance ? at(now) : 0} onClick={() => setBalance(true)} />
+          <Stat label={`Verwacht eind ${monthName}`} value={at(end)} onClick={() => setBars(!bars)} />
+        </div>
+      </section>
       {bars && (
         <section className="card">
           <h3>Verwacht banksaldo</h3>
