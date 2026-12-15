@@ -12,6 +12,7 @@ async function login(page: Page) {
 test("bankafschrift importeren (CSV en PDF) slaat op in Supabase zonder dubbelen", async ({ page }, info) => {
   // Gedeelde testgebruiker: één schermformaat, anders ziet de tweede run terecht alleen dubbelen.
   test.skip(info.project.name !== info.config.projects[0].name);
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00"));
   await login(page);
   await page.goto("/financien");
   const file = page.getByLabel("Afschrift of loonstrook importeren");
@@ -25,7 +26,12 @@ test("bankafschrift importeren (CSV en PDF) slaat op in Supabase zonder dubbelen
   await synced(page);
   await page.reload();
   await synced(page);
-  await expect(page.locator(".money-row")).toHaveCount(5);
+  // December: 4 regels (Albert Heijn, Huur, Zilveren Kruis, Salaris); november: 1 (Werkgever).
+  await page.locator(".fin-link", { hasText: "Transacties" }).click();
+  await expect(page.locator("dialog[open] .money-row")).toHaveCount(4);
+  await expect(page.locator("dialog[open]")).toContainText("Albert Heijn");
+  await page.getByRole("button", { name: "Sluiten" }).click();
+  await expect(page.locator(".fin-hero")).toContainText("Resterend budget");
   // Hetzelfde bestand opnieuw: niets nieuws.
   await file.setInputFiles("tests/e2e/fixtures/afschrift.csv");
   await expect(page.locator("dialog[open] .primary.full")).toContainText("0 regels opslaan");

@@ -56,7 +56,7 @@ function cors(req: Request) {
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-type BankTx = { id: string; date: string; amount: number; title: string };
+type BankTx = { id: string; date: string; amount: number; title: string; raw: string };
 
 async function sync(link: Record<string, any>, req: Request, manual: boolean) {
   const since = link.last_sync ? Date.now() - new Date(link.last_sync).getTime() : Infinity;
@@ -88,7 +88,9 @@ async function sync(link: Record<string, any>, req: Request, manual: boolean) {
       const info = (t.remittance_information || []).join(" ");
       const title = String(party || info || (credit ? "Bijschrijving" : "Afschrijving")).replace(/\s+/g, " ").trim().slice(0, 200);
       const id = String(t.entry_reference || t.transaction_id || `${date}|${amt}|${title}`).slice(0, 150);
-      txs.push({ id, date, amount: credit ? Math.abs(amt) : -Math.abs(amt), title });
+      const code = [t.bank_transaction_code?.description, t.bank_transaction_code?.code].filter(Boolean).join(" ");
+      const raw = [party, info, code].filter(Boolean).join(" · ").replace(/\s+/g, " ").slice(0, 500);
+      txs.push({ id, date, amount: credit ? Math.abs(amt) : -Math.abs(amt), title, raw });
     }
     key = r.continuation_key || "";
     if (!key) break;

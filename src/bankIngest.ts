@@ -1,9 +1,9 @@
 // Eén verwerking voor bestandsimport én bankkoppeling: dubbelen herkennen, categoriseren,
 // vaste lasten afleiden en het banksaldo bijwerken.
-import { categorize } from "./financeImport";
+import { learned, parseDescription } from "./merchants";
 import type { Row } from "./domain";
 type Tx = Row<"transactions">;
-export type BankTx = { id: string; date: string; amount: number; title: string };
+export type BankTx = { id: string; date: string; amount: number; title: string; raw?: string };
 export type BankSync = { env: "sandbox" | "production"; balance: { amount: number; date: string } | null; transactions: BankTx[] };
 
 export const bankPrefix = (env: string) => (env === "production" ? "eb:" : "ebs:");
@@ -37,6 +37,7 @@ export function bankChanges(sync: BankSync, txs: Tx[], newId: () => string, toda
   const p = bankPrefix(sync.env);
   const out: Tx[] = [];
   const all = [...txs];
+  const memory = learned(txs);
   if (sync.balance && Number.isFinite(sync.balance.amount)) {
     const old = txs.find((t) => t.ref === p + "balance");
     out.push({ id: old?.id || newId(), type: "balance", title: "Banksaldo", amount: Math.round(sync.balance.amount * 100) / 100, category: "Saldo", date: today, repeat: "none", ref: p + "balance" });
@@ -44,7 +45,9 @@ export function bankChanges(sync: BankSync, txs: Tx[], newId: () => string, toda
   for (const b of sync.transactions) {
     if (!b.amount || !b.date) continue;
     const type = b.amount > 0 ? "income" : "expense";
-    const t: Tx = { id: newId(), type, title: b.title || "Transactie", amount: Math.round(Math.abs(b.amount) * 100) / 100, category: categorize(b.title, type === "income"), date: b.date, repeat: "none", ref: (p + b.id).slice(0, 200) };
+    const parsed = parseDescription(b.raw || b.title || "", type === "income");
+    const title = b.raw && b.title ? parseDescription(b.title, type === "income").title : parsed.title;
+    const t: Tx = { id: newId(), type, title, amount: Math.round(Math.abs(b.amount) * 100) / 100, category: memory(title, type) || parsed.category, date: b.date, repeat: "none", ref: (p + b.id).slice(0, 200), raw: (b.raw || b.title || "").slice(0, 500) };
     if (isDuplicate(t, all)) continue;
     out.push(t);
     all.push(t);
@@ -52,7 +55,7 @@ export function bankChanges(sync: BankSync, txs: Tx[], newId: () => string, toda
   // Vaste lasten/inkomsten: ≥3 maanden met zelfde tegenpartij, vergelijkbaar bedrag en dag.
   const groups = new Map<string, Tx[]>();
   for (const t of all)
-    if (t.repeat === "none" && t.type !== "balance" && isBank(t.ref) && t.ref!.startsWith(p) && norm(t.title))
+    if (t.repeat === "none" && t.type === "expense" && !["Overboeking", "Terugbetaling"].includes(t.category) && isBank(t.ref) && t.ref!.startsWith(p) && norm(t.title))
       groups.set(t.type + norm(t.title), [...(groups.get(t.type + norm(t.title)) || []), t]);
   for (const [key, list] of groups) {
     const months = new Set(list.map((t) => t.date.slice(0, 7)));

@@ -7,6 +7,7 @@ const migrations = [
   "202612140001_finance_bucketlist_books.sql",
   "202612150001_bank_link.sql",
   "202612150002_bank_grants.sql",
+  "202612160001_finance_school_extras.sql",
 ];
 const parts = [];
 for (const name of migrations) {
@@ -30,7 +31,7 @@ begin;
 do $check$
 begin
  if to_regclass('public.goals') is not null then
-  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612150002_bank_grants.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
+  raise exception 'Basistabellen bestaan al. Stop: voer setup.sql niet opnieuw uit. Voer alleen nog niet toegepaste migraties in volgorde uit (zie README), tot en met 202612160001_finance_school_extras.sql. Bestaat alles al, voer NOTIFY pgrst, ''reload schema''; uit.';
  end if;
 end $check$;
 `;
